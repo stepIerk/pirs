@@ -84,40 +84,114 @@ project oneoneeight-4c24d              project <new-project-id>
 > Секретны только: пароль админа (только env вашей сессии), ключи Yandex S3 и SA JSON — они живут
 > только в env Yandex-функций, никогда в git.
 
-## Часть 3. Вторая Yandex-функция-пресайнер (в тот же бакет)
+## Часть 3. Yandex с нуля: вторая функция в тот же аккаунт и бакет (старая не трогается)
 
-1. **Ключи S3**: Yandex Cloud → IAM → Service accounts → Create service account
-   `pirs-presigner`, дать доступ к папке с бакетом (роль уровня `storage.editor` на папку — для пилота ок).
-   Затем Object Storage → бакет → Access keys → Create new key (Static access key)
-   для этого SA. Пару `access key id / secret access key` сохранить — это
-   `YA_ACCESS_KEY_ID` / `YA_SECRET_ACCESS_KEY` новой функции.
-   (Временно можно переиспользовать старые ключи — потом перевыпустить.)
-2. **CORS бакета**: добавить новый origin. В консоли бакета:
-   `https://<ваш-github-юзернейм>.github.io` и `http://localhost:5173`
-   (методы PUT, DELETE, GET, HEAD; заголовки `*`).
-   Или поправьте список в `scripts/set-bucket-cors.js` и запустите его со старыми ключами.
-3. **Сама функция**: Cloud Functions → Create function:
-   - Runtime: `nodejs20` (или новее), точка входа `handler`;
-   - код: zip из `functions/presigner/` — сначала выполните там `npm install`,
-     затем `zip -r presigner.zip index.js package.json node_modules`;
-   - **env функции** (вкладка Variables):
+### Что общее, а что новое — коротко
 
-     | Переменная | Значение |
-     |---|---|
-     | `YA_ACCESS_KEY_ID` | новый ключ из п.1 |
-     | `YA_SECRET_ACCESS_KEY` | новый секрет |
-     | `YA_BUCKET` | имя **существующего** бакета |
-     | `FIREBASE_API_KEY` | web apiKey **нового** проекта (гл.2.7) |
-     | `FIREBASE_PROJECT_ID` | **новый** Project ID |
-     | `APP_BASE_URL` | `https://<user>.github.io/pirs/` |
-     | `FCM_SERVICE_ACCOUNT_JSON` | позже, Часть 7 (можно не сразу) |
+| Ресурс | Старый сайт | Новый сайт |
+|---|---|---|
+| Аккаунт / облако / папка Yandex Cloud | существующие | **те же самые** (селектор вверху консоли не менять) |
+| Бакет Object Storage | существующий | **тот же бакет** — файлы не переезжают, URL старых файлов живые |
+| Cloud Function | старая presigner-функция | **новая отдельная функция** — у неё свои env (токены проверяются по *новому* Firebase), старая не меняется |
+| API Gateway | старый домен `d5d...` | **новый Gateway + новый домен** — в его спеке ровно один `function_id`, второй функции нужен свой Gateway |
+| Ключи S3 (static keys) | старые | можно **те же самые значения** скопировать в env новой функции (бакет один), или выпустить новые для отдельного SA |
+| SA для вызова функции из Gateway (`service_account_id`) | старый ID из спеки | можно **тот же ID** — один SA вправе дёргать обе функции |
 
-   - Сервисный аккаунт функции: создать/выбрать SA с ролью `serverless.functions.invoker`
-     (как у старой функции).
-4. **API Gateway**: Create → вставить `functions/presigner/apigw-spec.yaml`,
-   **заменив** `function_id` и `service_account_id` на новые (в файле сейчас от старой функции!).
-   Полученный домен вида `https://d5d....apigw.yandexcloud.net` → это `VITE_PRESIGNER_URL`.
+Итог: вы **создаёте новые ресурсы рядом** и ничего существующего не редактируете.
+Старый сайт ходит в старую функцию по старому домену, новый — в новую по новому.
+zip для новой функции уже собран: `functions/presigner/presigner.zip` (~3 МБ с node_modules).
 
+### Шаг 3.0. Ничего не трогаем у старого
+
+Откройте консоль Yandex Cloud, вверху выберите **то же облако и папку**, где живут
+старый бакет и старая функция. Старую функцию, её env, старый Gateway и бакет —
+не редактируем, ключи не перевыпускаем (перевыпуск сломает старый сайт).
+
+Запишите себе со старого окружения (только посмотреть, не менять):
+- имя бакета: Object Storage → Buckets → ваш бакет (или env старой функции `YA_BUCKET`);
+- старый `service_account_id` для Gateway: в `functions/presigner/apigw-spec.yaml` репозитория.
+
+### Шаг 3.1. Сервисный аккаунт и ключи S3 для новой функции
+
+Вариант А (проще, ключи те же): в env новой функции вписать те же
+`YA_ACCESS_KEY_ID`/`YA_SECRET_ACCESS_KEY`, что у старой функции
+(значения видны в её переменных). Работает сразу, но доступы не разделены.
+
+Вариант Б (чище, рекомендуется): отдельный SA и новые ключи.
+
+1. IAM → Service accounts → **Create service account**: имя `pirs-presigner`, папка та же. Create.
+2. Дать этому SA доступ к бакету: Object Storage → Buckets → ваш бакет → вкладка
+   с доступом (Access) → добавить субъект `pirs-presigner` с ролью **`storage.editor`**
+   (чтение/запись/удаление объектов; для пилота допустимо также на уровне папки).
+3. В карточке SA `pirs-presigner` → **Static access keys → Create new key**.
+   Сохранить пару (секрет показывается **один раз**): это будущие
+   `YA_ACCESS_KEY_ID` / `YA_SECRET_ACCESS_KEY`. Сохраните в менеджере паролей, не в git/чат.
+
+### Шаг 3.2. Создать новую функцию
+
+1. Cloud Functions → **Create function**: имя `pirs-presigner`, та же папка.
+2. Runtime: **nodejs20** (если нет — nodejs18, код на нём работает). Entry point: `handler`.
+3. Код: загрузить zip `functions/presigner/presigner.zip` из этого репозитория.
+4. Memory: **512 MB**, Timeout: **30 s** (запас для push-рассылки action `notify`).
+5. Service account функции: `pirs-presigner` из шага 3.1.
+6. Вкладка **Variables** (env) — добавить:
+
+   | Переменная | Значение |
+   |---|---|
+   | `YA_ACCESS_KEY_ID` | ключ из шага 3.1 (или тот же, что у старой функции) |
+   | `YA_SECRET_ACCESS_KEY` | секрет из шага 3.1 |
+   | `YA_BUCKET` | имя **существующего** бакета (шаг 3.0) |
+   | `FIREBASE_API_KEY` | web apiKey **нового** Firebase-проекта (Часть 2) |
+   | `FIREBASE_PROJECT_ID` | Project ID **нового** проекта |
+   | `APP_BASE_URL` | `https://<ваш-github-юзер>.github.io/pirs/#` — **обязательно с `#` в конце**: ссылки в push вида `/g/...` приклеиваются к этому значению, у нас HashRouter |
+   | `FCM_SERVICE_ACCOUNT_JSON` | не заполнять на старте (Часть 7, позже) |
+
+7. Create / Deploy новой версии функции.
+
+### Шаг 3.3. Новый API Gateway
+
+1. Cloud API Gateway → **Create API gateway**: имя `pirs-presigner`.
+2. Спецификацию взять из `functions/presigner/apigw-spec.yaml` этого репозитория и заменить **только два места**:
+   - `function_id` → ID новой функции (виден на её странице в Cloud Functions);
+   - `service_account_id` → ID существующего SA-вызывающего (шаг 3.0, можно тот же, что у старого Gateway).
+3. Create. После активации Gateway покажет публичный домен вида
+   `https://d5d....apigw.yandexcloud.net` — это новый `VITE_PRESIGNER_URL`
+   (в `.env.local` и в GitHub Secrets, Часть 5). В конце **без слэша**.
+
+### Шаг 3.4. CORS бакета (важная мелочь)
+
+Origin — это схема+хост **без пути**. Если новый сайт на том же GitHub-аккаунте
+(`https://<тот же юзер>.github.io/pirs/`), его origin уже разрешён старой настройкой CORS —
+ничего делать не надо. Если GitHub-юзер другой — добавьте его хост, **не удаляя старый**:
+
+```bash
+# ключи — те же, что у старой функции (скрипт полностью перезаписывает CORS!):
+YA_BUCKET=<бакет> YA_ACCESS_KEY_ID=<...> YA_SECRET_ACCESS_KEY=<...> \
+SITE_ORIGINS='https://stepierk.github.io,https://<новый-юзер>.github.io,http://localhost:5173,http://localhost:4173' \
+node scripts/set-bucket-cors.js
+```
+
+Публичное чтение объектов бакета (PUBLIC) не менять — оно нужно обоим сайтам для открытия файлов по ссылкам.
+
+### Шаг 3.5. Проверка новой функции (старая не затронута)
+
+```bash
+curl -i -X POST https://<новый-домен-gateway> \
+  -H 'Content-Type: application/json' \
+  -d '{"action":"put","groupId":"test","fileName":"x.pdf","contentType":"application/pdf"}'
+```
+
+Ожидаемый ответ: **401 «Требуется вход»** — это успех проверки связки
+Gateway → функция → env (без токена загрузка запрещена по замыслу).
+Полная проверка загрузки — уже из нового сайта участником группы (Часть 4/6).
+
+### Частые ошибки в этом разделе
+
+- **404 у нового Gateway** — не тот/неактивный домен, либо `VITE_PRESIGNER_URL` со слэшем в конце.
+- **403 на загрузку с сайта** — пользователь не состоит в группе *нового* проекта
+  (функция проверяет членство именно там), либо в env функции остался старый `FIREBASE_PROJECT_ID`.
+- **400 от Object Storage при загрузке** — перепутаны ключи S3 или имя бакета (шаг 3.1/3.2).
+- **Push открывается в 404** — в `APP_BASE_URL` нет `#` на конце (шаг 3.2).
 ## Часть 4. Локальный запуск
 
 ```bash
