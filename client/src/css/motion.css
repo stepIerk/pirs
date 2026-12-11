@@ -1,0 +1,61 @@
+/* Плавные анимации (motion): пилюля активной вкладки, переход страниц,
+   раскрытие секций материалов, курсор свайпа, reduced-motion. */
+
+/* ВАЖНО: без overflow:hidden — пилюля активной вкладки (layoutId="tab-pill")
+   во время перелёта между вкладками выступает за границы tab-item.
+   Обрезка превратила бы плавный «переезд» по таб-бару в мгновенный прыжок. */
+.tab-item { position: relative; }
+
+.tab-item > svg,
+.tab-item > .tab-label { position: relative; z-index: 1; }
+
+.tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  z-index: 0;
+}
+
+/* Активная вкладка: только цвет текста, фон рисует пилюля */
+.tab-item.active { background: transparent; }
+
+/* Таб-бар админки — без motion-пилюли (анимации в админке убраны):
+   активная вкладка подсвечивается фоном напрямую */
+.admin-tab-bar .tab-item.active { background: var(--accent-soft); }
+
+/* Обёртка перехода между страницами (App.jsx) */
+.page-transition { min-height: 40vh; }
+
+/* Форсированный composite-слой для контента вкладок админки
+   (обёртка .admin-composite в AdminPage.jsx).
+   Обход WebKit-бага: элементы, отрисованные внутри анимируемого
+   (opacity/transform) контейнера после асинхронного колбэка, на iOS
+   иногда остаются «непрокрашенными» (DOM есть, клики работают, paint нет).
+   Собственный слой (translateZ(0)) заставляет WebKit рисовать и
+   перерисовывать контент независимо от родительской анимации.
+   ВАЖНО: класс вешается на ВНУТРЕННЮЮ обёртку вкладки, а не на .admin-panel
+   целиком — transform на общем предке сломал бы position: fixed
+   у нижнего таб-бара (.tab-bar) внутри панели. */
+.admin-composite {
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Раскрытие секций материалов: высота анимируется, контент обрезан */
+.subject-body-anim { overflow: hidden; }
+
+/* Свайп карусели: курсор-ладонь */
+.day-carousel { cursor: grab; }
+.day-carousel.dragging { cursor: grabbing; }
+
+/* Уважение системной настройки: гасим CSS-переходы тоже
+   (JS-анимации motion уже отключаются через MotionConfig) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

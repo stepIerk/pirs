@@ -1,0 +1,165 @@
+:root {
+  color-scheme: light;
+
+  /* Монохром + фиолетовый акцент:
+     чистый белый холст, чистый чёрный текст, нейтральные серые,
+     фиолетовый — только акцент (primary, актив, лекции). */
+  --bg: #ffffff;
+  --surface: rgba(255, 255, 255, 0.72);     /* стеклянные карточки */
+  --surface-strong: #ffffff;                /* непрозрачные блоки */
+  --surface-soft: rgba(0, 0, 0, 0.045);     /* приглушённые подложки */
+  --glass: rgba(255, 255, 255, 0.52);       /* фиксированные панели */
+  --glass-border: rgba(0, 0, 0, 0.09);
+  --card-muted: rgba(0, 0, 0, 0.04);
+  --text: #000000;
+  --muted: #6e6e73;
+  --note: #8e8e93;
+  --line: #e5e5e5;
+
+  /* ---------- Акцент (единственный цветной) ---------- */
+  --accent: #7c3aed;
+  --accent-2: #a78bfa;
+  --accent-soft: rgba(124, 58, 237, 0.10);
+  --on-accent: #ffffff;
+
+  /* ---------- Семантика сведена к монохрому+фиолетовому ----------
+     green = «присутствует/активно» → фиолетовый;
+     amber = «болеет/предупреждение» → серый;
+     blue = фиолетовый светлее;
+     red остаётся только функционально (ошибка/удаление). */
+  --green: #7c3aed;      --green-soft: rgba(124, 58, 237, 0.12);  --green-on: #6d28d9;  --green-line: rgba(124, 58, 237, 0.35);
+  --red: #d92d20;        --red-soft: rgba(217, 45, 32, 0.08);     --red-on: #b42318;    --red-line: rgba(217, 45, 32, 0.28);
+  --amber: #6e6e73;      --amber-soft: rgba(0, 0, 0, 0.06);       --amber-on: #3a3a3c;  --amber-line: rgba(0, 0, 0, 0.18);
+  --blue: #8b5cf6;       --blue-soft: rgba(139, 92, 246, 0.12);   --blue-on: #6d28d9;   --blue-line: rgba(139, 92, 246, 0.32);
+  --warn-soft: rgba(0, 0, 0, 0.05);  --warn-line: rgba(0, 0, 0, 0.16);  --warn-on: #3a3a3c;
+
+  /* ---------- Нейтральные бейджи (.type) ---------- */
+  --type-bg: #f2f2f2;
+  --type-on: #3a3a3c;
+
+  /* ---------- Тени (нейтральные, без цветного подтона) ---------- */
+  --shadow: 0 14px 45px rgba(0, 0, 0, 0.10);
+  --shadow-soft: 0 7px 24px rgba(0, 0, 0, 0.06);
+  --radius: 22px;
+
+  /* ---------- Glisse (Liquid Glass) ---------- */
+  --lg-fill: #7c3aed;
+  --lg-on: #7c3aed;
+  --lg-off: #d4d4d8;
+  --lg-foreground: #000000;
+  --lg-glass: rgb(255 255 255 / 0.42);
+  --lg-glass-bend: 1.1;
+  --lg-glass-dispersion: 0.6;
+  --lg-blur: 18px;
+  --lg-corner-shape: squircle;
+
+  /* ---------- Нижний таб-бар ---------- */
+  --tab-bar-offset: 20px;
+}
+
+/* ---------- Тёмная тема: чистый чёрный холст, белый текст, серые поверхности ---------- */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --surface: rgba(255, 255, 255, 0.09);
+  --surface-strong: #141416;
+  --surface-soft: rgba(255, 255, 255, 0.055);
+  --glass: rgba(20, 20, 22, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --card-muted: rgba(255, 255, 255, 0.06);
+  --text: #ffffff;
+  --muted: #a1a1a6;
+  --note: #98989f;
+  --line: #2c2c2e;
+
+  --accent: #9d8cff;
+  --accent-2: #c4b5fd;
+  --accent-soft: rgba(157, 140, 255, 0.18);
+  --on-accent: #ffffff;
+
+  --green: #9d8cff;      --green-soft: rgba(157, 140, 255, 0.18);  --green-on: #c4b5fd;  --green-line: rgba(157, 140, 255, 0.38);
+  --red: #f04438;        --red-soft: rgba(240, 68, 56, 0.16);      --red-on: #ffa69e;    --red-line: rgba(240, 68, 56, 0.36);
+  --amber: #a1a1a6;      --amber-soft: rgba(255, 255, 255, 0.09);  --amber-on: #d4d4d8;  --amber-line: rgba(255, 255, 255, 0.22);
+  --blue: #a78bfa;       --blue-soft: rgba(167, 139, 250, 0.16);   --blue-on: #c4b5fd;   --blue-line: rgba(167, 139, 250, 0.36);
+  --warn-soft: rgba(255, 255, 255, 0.07); --warn-line: rgba(255, 255, 255, 0.2); --warn-on: #e5e5ea;
+
+  --type-bg: #262628;
+  --type-on: #d4d4d8;
+
+  --shadow: 0 14px 45px rgba(0, 0, 0, 0.55);
+  --shadow-soft: 0 7px 24px rgba(0, 0, 0, 0.42);
+
+  /* Glisse в тёмной теме (data-theme на <html> ставит ThemeContext) */
+  --lg-fill: #8b5cf6;
+  --lg-on: #8b5cf6;
+  --lg-off: #3a3a3c;
+  --lg-foreground: #ffffff;
+  --lg-glass: rgb(255 255 255 / 0.10);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+  /* Высота дневной карусели меняется между днями (разное число пар,
+     переносы текста). Без этого браузер «якорит» прокрутку страницы на
+     меняющемся контенте и после свайпа содержимое резко подпрыгивает вверх */
+  overflow-anchor: none;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI',
+    Roboto, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  min-height: 100vh;
+  min-height: 100dvh;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+/* Подложка под стекло: очень тихие фиолетово-серые свечения на чистом
+   холсте — Glisse есть что замораживать (frost) и преломлять по краям.
+   Базовый фон при этом остаётся чисто белым/чёрным. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(560px 360px at 8% -6%, rgba(124, 58, 237, 0.10), transparent 65%),
+    radial-gradient(640px 420px at 105% 8%, rgba(0, 0, 0, 0.055), transparent 60%),
+    radial-gradient(720px 520px at 50% 115%, rgba(124, 58, 237, 0.07), transparent 65%);
+}
+
+html[data-theme='dark'] body::before {
+  background:
+    radial-gradient(560px 360px at 8% -6%, rgba(139, 92, 246, 0.16), transparent 65%),
+    radial-gradient(640px 420px at 105% 8%, rgba(255, 255, 255, 0.05), transparent 60%),
+    radial-gradient(720px 520px at 50% 115%, rgba(139, 92, 246, 0.10), transparent 65%);
+}
+
+button {
+  font-family: inherit;
+}
+
+.wrap {
+  max-width: 1050px;
+  margin: 0 auto;
+  /* env(safe-area-inset-top): в standalone-режиме (PWA) отодвигает контент
+     из-под Dynamic Island / статус-бара; в обычном браузере равен 0.
+     +26px — дыхание сверху для всех страниц, кроме главной
+     (у неё сверху закреплён .day-dots ~78px, см. .wrap.page-home) */
+  padding: calc(env(safe-area-inset-top) + 26px) 18px 70px;
+}
+.wrap.page-home {
+  padding: calc(env(safe-area-inset-top) + 92px) 18px 70px;
+}
+
+/* ---------- Hero-секция удалена ---------- */
+

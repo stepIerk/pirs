@@ -1,0 +1,175 @@
+import { HashRouter, Routes, Route, Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
+import { Link } from 'react-router-dom'
+import HomePage from './pages/HomePage.jsx'
+import TabBar from './components/TabBar.jsx'
+import { fadeUp } from './utils/anim'
+import { useForceRepaint } from './utils/useForceRepaint'
+import { useAuth } from './context/AuthContext'
+import { GroupProvider, useGroup } from './context/GroupContext'
+import { setActiveGroupId } from './firebase/data'
+import { LEGACY_GROUP_SLUG } from './firebase/groups'
+import { RootGate, LoginPage, RegisterPage, JoinPage, CreateGroupPage } from './pages/AuthPages.jsx'
+
+const HomeworkPage = lazy(() => import('./pages/HomeworkPage.jsx'))
+const MaterialsPage = lazy(() => import('./pages/MaterialsPage.jsx'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'))
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
+const LessonPage = lazy(() => import('./pages/LessonPage.jsx'))
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage.jsx'))
+const TestPage = lazy(() => import('./pages/TestPage.jsx'))
+
+const delayed = (el) => <Suspense fallback={null}>{el}</Suspense>
+
+/**
+ * Обёртка групповых маршрутов /g/:groupId/*.
+ * - без входа → /login (с returnTo на эту группу),
+ * - без профиля (ФИО) → /register,
+ * - не член группы → экран «нет доступа» с подсказкой про инвайт,
+ * - член → GroupProvider + Outlet.
+ * Ставит activeGroupId для слоя данных и запоминает последнюю группу.
+ */
+function GroupLayout() {
+  const { groupId } = useParams()
+  const { user, profile, loading } = useAuth()
+  const location = useLocation()
+
+  useEffect(() => {
+    setActiveGroupId(groupId)
+    try { localStorage.setItem('lastGroupId', groupId) } catch { /* noop */ }
+    return () => setActiveGroupId(null)
+  }, [groupId])
+
+  if (loading) {
+    return <div className="wrap"><div className="admin-card muted">Загрузка…</div></div>
+  }
+  if (!user) {
+    try { sessionStorage.setItem('pendingReturn', location.pathname) } catch { /* noop */ }
+    return <Navigate to="/login" replace />
+  }
+  if (!profile) return <Navigate to="/register" replace />
+
+  return (
+    <GroupProvider groupId={groupId}>
+      <GroupGuard>
+        <Outlet />
+      </GroupGuard>
+    </GroupProvider>
+  )
+}
+
+function GroupGuard({ children }) {
+  const { groupId, group, isMember, loading } = useGroup()
+  if (loading) return <div className="wrap"><div className="admin-card muted">Загрузка группы…</div></div>
+  if (!group) {
+    return (
+      <div className="wrap">
+        <section className="profile-card">
+          <h2>Группа не найдена</h2>
+          <p className="muted">Проверьте ссылку: адрес группы мог измениться.</p>
+          <Link className="btn btn-primary" to="/">К моим группам</Link>
+        </section>
+      </div>
+    )
+  }
+  if (!isMember) {
+    return (
+      <div className="wrap">
+        <section className="profile-card">
+          <h2>Нет доступа к группе</h2>
+          <p className="muted">
+            Вы вошли как {group.groupName} · {group.universityName}, но не состоите в этой группе.
+            Чтобы вступить, откройте ссылку-приглашение от администратора группы целиком.
+          </p>
+          <div className="landing-actions">
+            <Link className="btn btn-primary" to="/">К моим группам</Link>
+            <Link className="btn btn-ghost" to="/create-group">Создать свою группу</Link>
+          </div>
+          <p className="muted" style={{ marginTop: 10 }}>Адрес группы: /g/{groupId}</p>
+        </section>
+      </div>
+    )
+  }
+  return children
+}
+
+function Shell() {
+  const { pathname } = useLocation()
+  const inGroup = pathname.startsWith('/g/')
+  const hideTabs = !inGroup || pathname.includes('/lesson/') || pathname.includes('/admin')
+  useForceRepaint(pathname)
+  const [returnTick, setReturnTick] = useState(0)
+  const hiddenAtRef = useRef(0)
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) {
+        hiddenAtRef.current = Date.now()
+      } else if (hiddenAtRef.current && Date.now() - hiddenAtRef.current >= 1000) {
+        hiddenAtRef.current = 0
+        setReturnTick((t) => t + 1)
+      } else {
+        hiddenAtRef.current = 0
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+  return (
+    <>
+      <motion.div
+        data-glisse-backdrop=""
+        className="page-transition"
+        key={`${pathname}:${returnTick}`}
+        variants={fadeUp}
+        initial="hidden"
+        animate="show"
+      >
+        <Routes>
+          <Route path="/" element={<RootGate />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/create-group" element={<CreateGroupPage />} />
+          <Route path="/join/:groupId/:token" element={<JoinPage />} />
+          <Route path="/test" element={delayed(<TestPage />)} />
+          <Route path="/g/:groupId" element={<GroupLayout />}>
+            <Route index element={<HomePage />} />
+            <Route path="homework" element={delayed(<HomeworkPage />)} />
+            <Route path="materials" element={delayed(<MaterialsPage />)} />
+            <Route path="notifications" element={delayed(<NotificationsPage />)} />
+            <Route path="profile" element={delayed(<ProfilePage />)} />
+            <Route path="admin" element={delayed(<AdminPage />)} />
+            <Route path="lesson/:date/:lessonKey" element={delayed(<LessonPage />)} />
+          </Route>
+          {/* Старые ссылки группы 118 → та же группа по новому адресу (данные мигрированы копированием) */}
+          <Route path="/homework" element={<Navigate to={`/g/${LEGACY_GROUP_SLUG}/homework`} replace />} />
+          <Route path="/materials" element={<Navigate to={`/g/${LEGACY_GROUP_SLUG}/materials`} replace />} />
+          <Route path="/profile" element={<Navigate to={`/g/${LEGACY_GROUP_SLUG}/profile`} replace />} />
+          <Route path="/admin" element={<Navigate to={`/g/${LEGACY_GROUP_SLUG}/admin`} replace />} />
+          <Route path="/lesson/:date/:lessonKey" element={<LegacyLessonRedirect />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </motion.div>
+      {!hideTabs && inGroup && <TabBar />}
+    </>
+  )
+}
+
+function LegacyLessonRedirect() {
+  const { date, lessonKey } = useParams()
+  return <Navigate to={`/g/${LEGACY_GROUP_SLUG}/lesson/${date}/${lessonKey}`} replace />
+}
+
+/**
+ * HashRouter: GitHub Pages не переписывает URL.
+ * Адреса: группа — /#/g/mgu-vmk-118, инвайт — /#/join/:groupId/:token
+ */
+function App() {
+  return (
+    <HashRouter>
+      <Shell />
+    </HashRouter>
+  )
+}
+
+export default App

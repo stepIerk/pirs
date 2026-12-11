@@ -1,0 +1,15 @@
+# Node
+node_modules/
+functions/presigner/node_modules/
+functions/presigner/presigner.zip
+
+# Локальные env-файлы с секретами/адресами
+client/.env.local
+.env
+
+# Firebase emulator logs
+firestore-debug.log
+firebase-debug.log
+
+# Локальные бэкапы Firestore (export-backup.mjs)
+backups/

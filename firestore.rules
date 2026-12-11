@@ -1,0 +1,264 @@
+rules_version = '2';
+
+// Правила Firestore: мульти-группы (ветка pirs) + временный legacy.
+// Вставить: Firebase Console → Firestore Database → Rules → Publish
+// ВАЖНО: правила применяются мгновенно. Деплоить вместе с новым клиентом,
+// старые топ-левел коллекции при этом НЕ удаляются (см. MIGRATION runbook).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function memberPath(gid) {
+      return /databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid);
+    }
+    function isMember(gid) {
+      return isSignedIn() && exists(memberPath(gid));
+    }
+    function memberRole(gid) {
+      return get(memberPath(gid)).data.role;
+    }
+    function isGroupAdmin(gid) {
+      return isMember(gid) && memberRole(gid) == 'admin';
+    }
+    function isGroupLeaderOrAdmin(gid) {
+      return isMember(gid) && (memberRole(gid) == 'admin' || memberRole(gid) == 'leader');
+    }
+    // Legacy-роли старой группы 118 (переходный период миграции)
+    function isLegacyAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isLegacyLeader() {
+      return isSignedIn() && exists(/databases/$(database)/documents/leaders/$(request.auth.uid));
+    }
+
+    /* ---------------------------- Пользователи ---------------------------- */
+
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'displayName', 'email', 'createdAt'])
+        && request.resource.data.firstName is string && request.resource.data.firstName.size() > 0
+        && request.resource.data.lastName is string && request.resource.data.lastName.size() > 0;
+      allow update: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['firstName', 'lastName', 'displayName', 'email', 'createdAt']);
+      allow delete: if false;
+
+      // Зеркало членств (источник правды — groups/{gid}/members/{uid})
+      match /memberships/{gid} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isSignedIn() && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/groups/$(gid)/members/$(uid));
+        allow update: if (isSignedIn() && request.auth.uid == uid) || isGroupAdmin(gid);
+        allow delete: if (isSignedIn() && request.auth.uid == uid) || isGroupAdmin(gid);
+      }
+
+      // Лента уведомлений: пишет член группы-автор, читает/отмечает владелец
+      match /notifications/{id} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isVerified()
+          && request.resource.data.keys().hasOnly(['groupId', 'type', 'title', 'body', 'link', 'actorUid', 'createdAt', 'readAt'])
+          && request.resource.data.actorUid == request.auth.uid
+          && request.auth.uid != uid
+          && request.resource.data.groupId is string
+          && isMember(request.resource.data.groupId)
+          && exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/members/$(uid))
+          && request.resource.data.type in ['homework', 'schedule', 'notes', 'links', 'attendance']
+          && request.resource.data.title is string && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() < 200
+          && (request.resource.data.body == null
+              || (request.resource.data.body is string && request.resource.data.body.size() < 400))
+          && request.resource.data.readAt == null;
+        allow update: if isSignedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
+
+      // Push-токены устройств
+      match /devices/{id} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Резервация уникальных адресов групп
+    match /slugs/{slug} {
+      allow get: if isSignedIn();
+      allow create: if isVerified()
+        && request.resource.data.groupId == slug
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    /* ------------------------------- Группы ------------------------------- */
+
+    match /groups/{gid} {
+      // Один документ метаданных может прочитать подтверждённый пользователь
+      // (нужно для экрана вступления). Списки групп запрещены всегда.
+      allow get: if isVerified();
+      allow create: if isVerified()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+             'slug', 'universityId', 'universityName', 'universityCity', 'faculty', 'facultyId',
+             'courseLevel', 'courseLevelLabel', 'courseNumber', 'courseLabel',
+             'groupName', 'title', 'createdBy', 'createdAt', 'legacy'])
+        && request.resource.data.slug == gid;
+      allow update: if isGroupAdmin(gid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'universityId', 'universityName', 'universityCity', 'faculty', 'facultyId',
+             'courseLevel', 'courseLevelLabel', 'courseNumber', 'courseLabel',
+             'groupName', 'title', 'updatedAt']);
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(gid) || (isSignedIn() && request.auth.uid == uid);
+        // Создание: (а) создатель группы как админ; (б) legacy-админ бутстрапит
+        // группу 118; (в) вступление студентом по инвайт-токену.
+        allow create: if isVerified() && (
+             (request.auth.uid == uid
+              && request.resource.data.role == 'admin'
+              && get(/databases/$(database)/documents/groups/$(gid)).data.createdBy == request.auth.uid)
+          || (gid == 'mgu-vmk-118' && isLegacyAdmin()
+              && request.auth.uid == uid && request.resource.data.role == 'admin')
+          || (request.auth.uid == uid
+              && request.resource.data.role == 'student'
+              && request.resource.data.inviteToken is string
+              && get(/databases/$(database)/documents/invites/$(gid)).data.token == request.resource.data.inviteToken
+              && get(/databases/$(database)/documents/invites/$(gid)).data.revokedAt == null
+              && (get(/databases/$(database)/documents/invites/$(gid)).data.expiresAt == null
+                  || get(/databases/$(database)/documents/invites/$(gid)).data.expiresAt > request.time))
+        );
+        // Обновление: сам участник меняет только настройки/зачищает токен;
+        // роль меняет только админ группы.
+        allow update: if (isSignedIn() && request.auth.uid == uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['notifPrefs', 'inviteToken']))
+            || (isGroupAdmin(gid)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']));
+        allow delete: if isGroupAdmin(gid) && request.auth.uid != uid;
+      }
+
+      match /schedule/{docId} {
+        allow read: if isMember(gid);
+        allow write: if isGroupAdmin(gid)
+          || (gid == 'mgu-vmk-118' && isLegacyAdmin());
+      }
+
+      match /dayOverrides/{date} {
+        allow read: if isMember(gid);
+        allow write: if isGroupAdmin(gid);
+      }
+
+      match /roster/{id} {
+        allow read: if isMember(gid);
+        allow write: if isGroupAdmin(gid);
+      }
+
+      match /notes/{noteId} {
+        allow read: if isMember(gid);
+        allow create: if isVerified() && isMember(gid)
+          && request.resource.data.keys().hasOnly(['lessonKey', 'date', 'subject', 'title', 'url', 'storagePath', 'createdAt', 'createdBy'])
+          && request.resource.data.lessonKey is string
+          && request.resource.data.lessonKey.size() > 0 && request.resource.data.lessonKey.size() < 300
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.subject is string
+          && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() < 200
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0 && request.resource.data.title.size() < 300
+          && request.resource.data.url is string
+          && request.resource.data.url.size() > 5 && request.resource.data.url.size() < 600
+          && (request.resource.data.storagePath == null
+              || (request.resource.data.storagePath is string
+                  && request.resource.data.storagePath.size() < 300
+                  && (request.resource.data.storagePath.matches('^groups/' + gid + '/notes/.*$')
+                      || (gid == 'mgu-vmk-118' && request.resource.data.storagePath.matches('^notes/.*$')))));
+        allow update, delete: if isGroupLeaderOrAdmin(gid);
+      }
+
+      match /lessonLinks/{linkId} {
+        allow read: if isMember(gid);
+        allow create: if isVerified() && isMember(gid)
+          && request.resource.data.keys().hasOnly(['subject', 'url', 'label', 'createdAt', 'lessonKey', 'date'])
+          && request.resource.data.url is string
+          && request.resource.data.url.size() > 5 && request.resource.data.url.size() < 500
+          && (request.resource.data.subject == null
+              || (request.resource.data.subject is string
+                  && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() < 200))
+          && (!('lessonKey' in request.resource.data)
+              || request.resource.data.lessonKey == null
+              || (request.resource.data.lessonKey is string && request.resource.data.lessonKey.size() < 300))
+          && (request.resource.data.date == null
+              || (request.resource.data.date is string && request.resource.data.date.size() == 10));
+        allow update, delete: if isGroupAdmin(gid);
+      }
+
+      match /homework/{hwId} {
+        allow read: if isMember(gid);
+        allow create: if isVerified() && isMember(gid)
+          && request.resource.data.keys().hasOnly(['lessonKey', 'date', 'subject', 'text', 'createdAt', 'createdBy'])
+          && request.resource.data.lessonKey is string && request.resource.data.lessonKey.size() < 300
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.subject is string && request.resource.data.subject.size() < 200
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() < 1000
+          && (request.resource.data.createdBy is string || request.resource.data.createdBy == null);
+        allow update, delete: if isGroupLeaderOrAdmin(gid);
+      }
+
+      match /attendance/{date} {
+        allow read, write: if isGroupAdmin(gid);
+      }
+    }
+
+    // Инвайт группы: читает/пишет только админ группы. Вступающий инвайт
+    // не читает — токен сверяется внутри правила создания members.
+    match /invites/{gid} {
+      allow read, write: if isGroupAdmin(gid);
+    }
+
+    /* ------------- LEGACY: старая группа 118, переходный период -------------
+       Топ-левел коллекции не удаляются и не изменяются миграцией.
+       Правила сохранены как были, чтобы живой сайт и импорт продолжали
+       работать до полного переезда. УДАЛИТЬ этот блок после миграции
+       и подтверждения, что все данные в группах. */
+
+    match /schedule/{docId} {
+      allow read: if true;
+      allow write: if isLegacyAdmin();
+    }
+    match /dayOverrides/{date} {
+      allow read: if true;
+      allow write: if isLegacyAdmin();
+    }
+    match /notes/{noteId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['lessonKey', 'date', 'subject', 'title', 'url', 'storagePath', 'createdAt', 'createdBy']);
+      allow update, delete: if isLegacyAdmin() || isLegacyLeader();
+    }
+    match /lessonLinks/{linkId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['subject', 'url', 'label', 'createdAt', 'lessonKey', 'date']);
+      allow update, delete: if isLegacyAdmin();
+    }
+    match /homework/{hwId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['lessonKey', 'date', 'subject', 'text', 'createdAt', 'createdBy']);
+      allow update, delete: if isLegacyAdmin() || isLegacyLeader();
+    }
+    match /attendance/{date} {
+      allow read, write: if isLegacyAdmin();
+    }
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /leaders/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}
