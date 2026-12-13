@@ -1,25 +1,24 @@
-import { TabBar } from 'glisse'
 import { CalendarDays, CalendarClock, ClipboardCheck, Users } from 'lucide-react'
+import NavTabs from './NavTabs.jsx'
 
 const TABS = [
-  { value: 'template', label: 'Шаблон', icon: <CalendarDays /> },
-  { value: 'date', label: 'Дата', icon: <CalendarClock /> },
-  { value: 'attendance', label: 'Отметки', icon: <ClipboardCheck /> },
-  { value: 'group', label: 'Группа', icon: <Users /> },
+  { value: 'template', label: 'Шаблон', Icon: CalendarDays },
+  { value: 'date', label: 'Дата', Icon: CalendarClock },
+  { value: 'attendance', label: 'Отметки', Icon: ClipboardCheck },
+  { value: 'group', label: 'Группа', Icon: Users },
 ]
 
 /**
- * Нижняя навигация админки — тот же Glisse TabBar, что и в расписании:
- * иконки с подписями на стекле, выбор поднимается линзой.
+ * Нижняя навигация админки — тот же таб-бар с GlassLens, что и в расписании.
  */
 function AdminTabBar({ tab, onChange }) {
   return (
     <div className="tab-bar-wrap admin-tab-wrap">
-      <TabBar
-        aria-label="Разделы админ-панели"
-        items={TABS}
+      <NavTabs
+        ariaLabel="Разделы админ-панели"
+        items={TABS.map(({ value, label, Icon }) => ({ value, label, icon: <Icon strokeWidth={1.9} /> }))}
         value={tab}
-        onValueChange={onChange}
+        onChange={onChange}
       />
     </div>
   )

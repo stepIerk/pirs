@@ -100,6 +100,35 @@ html[data-theme='dark'] .auth-blob-amber {
   padding: 28px 24px 26px;
 }
 
+/* Стеклянная кромка карточек: в тёмной теме движок рисует тонкую светлую
+   линию внутри края (optics dark.borderAlpha в JSX — приглушённые 0.22
+   вместо фирменных 0.45, которые выглядели яркой белой рамкой).
+   Здесь приглушаем CSS-фолбэк border-white/45, который виден до WebGL
+   и без него, — до той же аккуратной кромки. */
+.auth-card,
+.landing-card,
+.groups-card,
+.glass-wrap {
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme='dark'] .auth-card,
+html[data-theme='dark'] .landing-card,
+html[data-theme='dark'] .groups-card,
+html[data-theme='dark'] .glass-wrap {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Тень карточек кита в светлой теме — тяжёлое двойное пятно; делаем её
+   легче одним мягким слоем (инлайн-стиль кита перебиваем только здесь,
+   на наших классах карточек) */
+.auth-card > span[aria-hidden="true"],
+.landing-card > span[aria-hidden="true"],
+.groups-card > span[aria-hidden="true"],
+.glass-wrap > span[aria-hidden="true"] {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.07), 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+}
+
 .auth-card h1 {
   margin: 0 0 4px;
   font-size: 28px;
@@ -127,7 +156,6 @@ html[data-theme='dark'] .auth-blob-amber {
   color: var(--muted);
 }
 
-.auth-field .lg-input { max-width: none; }
 
 .auth-actions {
   display: flex;
@@ -170,6 +198,13 @@ html[data-theme='dark'] .auth-blob-amber {
 
 /* Поле инвайта — Glisse Input; здесь только раскладка формы */
 .invite-form { display: flex; flex-direction: column; gap: 10px; }
+
+/* Выбранный вуз: GlassSearch поле очищает после выбора, значение показываем чипом */
+.uni-selected {
+  padding: 10px 14px; border-radius: 14px; background: var(--surface-soft); border: 1px solid var(--line);
+  color: var(--text);
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
 /* Выпадающий список вузов — Glisse Combobox (своё стекло и меню),
    старая плоская разметка .uni-results больше не нужна. */
 .notif-row {
@@ -193,24 +228,25 @@ html[data-theme='dark'] .auth-blob-amber {
   color: var(--text); word-break: break-all; font-size: 14px;
 }
 
-/* ---------- Лендинг для неавторизованных ---------- */
-/* Логотип π крупно, заголовок, одна стеклянная плашка:
-   кнопки в колонку на всю ширину, инвайт — ниже разделителя.
-   Никаких поясняющих абзацев. */
+/* ---------- Лендинг для неавторизованных: один экран ---------- */
+/* Логотип π, один заголовок о ценности, одна большая кнопка «Начать»
+   (со sweep-переходом на регистрацию), вторичные действия — тихой строкой.
+   Никаких карточек и поясняющих абзацев. */
 
-.landing {
+.landing-hero {
   position: relative;
   z-index: 1;
-  width: min(440px, 100%);
+  width: min(540px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
+  text-align: center;
 }
 
 .landing-logo {
-  width: 88px;
-  height: 88px;
-  border-radius: 26px;
+  width: 104px;
+  height: 104px;
+  border-radius: 30px;
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   object-fit: cover;
@@ -218,24 +254,41 @@ html[data-theme='dark'] .auth-blob-amber {
 
 html[data-theme='dark'] .landing-logo { filter: invert(1); }
 
-.landing h1 {
-  margin: 20px 0 20px;
-  font-size: clamp(28px, 7vw, 36px);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  text-align: center;
+.landing-title {
+  margin: 28px 0 0;
+  font-size: clamp(34px, 8.5vw, 50px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
   color: var(--text);
 }
 
-.landing-card {
-  width: 100%;
-  padding: 22px;
+.landing-sub {
+  margin: 16px 0 0;
+  font-size: 16.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 36ch;
+  text-wrap: balance;
 }
 
-.landing-actions-col {
+.landing-cta {
+  margin-top: 34px;
+  width: min(340px, 100%);
+}
+
+.landing-secondary {
+  margin-top: 18px;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.landing-invite-box {
+  margin-top: 18px;
+  width: min(420px, 100%);
+  text-align: left;
 }
 
 .landing-invite {
@@ -288,15 +341,7 @@ html[data-theme='dark'] .landing-logo { filter: invert(1); }
 
 .groups-create { margin-top: 14px; }
 
-/* Поля в стеклянных формах: Glisse-контролы на всю ширину плашки */
-.auth-field .lg-input,
-.auth-field .lg-select,
-.auth-field .lg-combobox { width: 100%; max-width: none; }
 
-/* Нативный <select> внутри Glisse без ограничения тянется по самому
-   длинному пункту (у факультетов названия по 60–77 символов) и уносит
-   страницу за пределы телефона. Режем его шириной обёртки. */
-.auth-field .lg-select select { width: 100%; min-width: 0; }
 
 .auth-check-row {
   display: flex;

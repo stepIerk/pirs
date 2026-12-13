@@ -13,7 +13,7 @@ import { signOut } from '../firebase/auth'
 import InstallHint from '../components/InstallHint.jsx'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import LoadingScreen from '../components/LoadingScreen.jsx'
-import { Button } from 'glisse'
+import { GlassButton } from '@/components/liquid-glass'
 
 const roleLabel = (role) => (role === 'admin' ? 'Администратор' : role === 'leader' ? 'Староста' : 'Студент')
 
@@ -63,9 +63,9 @@ export default function ProfilePage() {
           <p className="muted">
             {theme === 'dark' ? 'Тёмная тема включена' : 'Светлая тема включена'}
           </p>
-          <Button icon={theme === 'dark' ? <Sun /> : <Moon />} onClick={() => { toggleTheme(); setTick((t) => t + 1) }}>
+          <GlassButton icon={theme === 'dark' ? <Sun /> : <Moon />} onClick={() => { toggleTheme(); setTick((t) => t + 1) }}>
             {theme === 'dark' ? 'Светлая' : 'Тёмная'}
-          </Button>
+          </GlassButton>
         </div>
       </motion.section>
 
@@ -94,13 +94,13 @@ export default function ProfilePage() {
         </dl>
         <div className="profile-actions" style={{ marginTop: 12 }}>
           {(isAdmin || isLeader) && (
-            <Button variant="filled" icon={<Settings2 />} onClick={() => navigate(`/g/${groupId}/admin`)}>
+            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Settings2 />} onClick={() => navigate(`/g/${groupId}/admin`)}>
               Панель управления
-            </Button>
+            </GlassButton>
           )}
-          <Button icon={<LogOut />} onClick={async () => { await signOut(); navigate('/', { replace: true }) }}>
+          <GlassButton icon={<LogOut />} onClick={async () => { await signOut(); navigate('/', { replace: true }) }}>
             Выйти
-          </Button>
+          </GlassButton>
         </div>
       </motion.section>
 
@@ -126,8 +126,8 @@ export default function ProfilePage() {
           </div>
         )}
         <div className="landing-actions" style={{ marginTop: 12 }}>
-          <Button variant="filled" icon={<Plus />} onClick={() => navigate('/create-group')}>Создать группу</Button>
-          <Button onClick={() => navigate('/')}>Вступить по ссылке</Button>
+          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Plus />} onClick={() => navigate('/create-group')}>Создать группу</GlassButton>
+          <GlassButton onClick={() => navigate('/')}>Вступить по ссылке</GlassButton>
         </div>
       </motion.section>
 

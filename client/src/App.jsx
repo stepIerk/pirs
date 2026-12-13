@@ -1,7 +1,8 @@
 import { HashRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { Button } from 'glisse'
+import { GlassButton } from '@/components/liquid-glass'
+import { ConfirmHost } from './components/ConfirmDialog.jsx'
 import HomePage from './pages/HomePage.jsx'
 import TabBar from './components/TabBar.jsx'
 import LoadingScreen from './components/LoadingScreen.jsx'
@@ -70,7 +71,7 @@ function GroupGuard({ children }) {
         <section className="profile-card">
           <h2>Группа не найдена</h2>
           <p className="muted">Проверьте ссылку: адрес группы мог измениться.</p>
-          <Button variant="filled" onClick={() => navigate('/')}>К моим группам</Button>
+          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" onClick={() => navigate('/')}>К моим группам</GlassButton>
         </section>
       </div>
     )
@@ -85,8 +86,8 @@ function GroupGuard({ children }) {
             Чтобы вступить, откройте ссылку-приглашение от администратора группы целиком.
           </p>
           <div className="landing-actions">
-            <Button variant="filled" onClick={() => navigate('/')}>К моим группам</Button>
-            <Button onClick={() => navigate('/create-group')}>Создать свою группу</Button>
+            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" onClick={() => navigate('/')}>К моим группам</GlassButton>
+            <GlassButton onClick={() => navigate('/create-group')}>Создать свою группу</GlassButton>
           </div>
           <p className="muted" style={{ marginTop: 10 }}>Адрес группы: /g/{groupId}</p>
         </section>
@@ -141,7 +142,6 @@ function Shell() {
   return (
     <>
       <motion.div
-        data-glisse-backdrop=""
         className="page-transition"
         key={`${pathname}:${returnTick}`}
         variants={scaleIn}
@@ -174,6 +174,7 @@ function Shell() {
         </Routes>
       </motion.div>
       {!hideTabs && inGroup && <TabBar />}
+      <ConfirmHost />
     </>
   )
 }

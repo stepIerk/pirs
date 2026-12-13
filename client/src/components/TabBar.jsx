@@ -1,24 +1,18 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { CalendarDays, BookOpenText, NotebookPen, UserRound, Bell } from 'lucide-react'
-import { TabBar as GlisseTabBar } from 'glisse'
 import { useUnreadNotificationsCount } from '../firebase/data'
+import NavTabs from './NavTabs.jsx'
 
 /**
- * Нижний таб-бар на Glisse (Liquid Glass): выбор «поднимается» линзой,
- * стекло преломляет прокручивающийся под ним контент (корневой контейнер
- * страницы помечен data-glisse-backdrop в App.jsx).
+ * Нижний таб-бар: своя разметка + GlassLens из Liquid Glass UI
+ * (линза путешествует между вкладками, при нажатии открывается
+ * из точки касания, преломляя прокручивающийся под баром контент).
  *
  * Выбор оптимистичный: локальное состояние вкладки обновляется в момент
  * нажатия — линза едет сразу, а навигация/загрузка страницы догоняют
  * следом. До этого value выводился из URL, и линза ждала коммита роутера
- * и загрузки чанка страницы — на слабом устройстве или сети это давало
- * рывок посреди полёта. Внешние переходы (назад/вперёд, ссылка) всё равно
- * синхронизируют выбор из URL эффектом ниже.
- *
- * Glisse импортируется статически: модуль и так в главном чанке (Button
- * в App.jsx), а прежняя ленивая обёртка с fallback-баром при первом
- * показе меняла таб-бар на другую разметку и дёргала линзу.
+ * и загрузки чанка страницы.
  *
  * Адрес группы берём из URL: TabBar рендерится в Shell вне GroupProvider,
  * контекстный groupId там всегда null (вкладки уходили на legacy-адреса).
@@ -66,11 +60,11 @@ function TabBar() {
 
   return (
     <div className="tab-bar-wrap">
-      <GlisseTabBar
-        aria-label="Основные разделы"
+      <NavTabs
+        ariaLabel="Основные разделы"
         items={items}
         value={tab}
-        onValueChange={(value) => {
+        onChange={(value) => {
           const next = TABS.find((t) => t.value === value)
           if (!next) return
           const path = `${base}${next.suffix}`

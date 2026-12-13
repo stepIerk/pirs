@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Bell, CheckCheck } from 'lucide-react'
-import { Button } from 'glisse'
+import { GlassButton } from '@/components/liquid-glass'
 import { listVariants, itemVariants } from '../utils/anim'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -44,13 +44,13 @@ export default function NotificationsPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ margin: 0 }}>События</h2>
           {items.some((i) => !i.readAt) && (
-            <Button
+            <GlassButton
               size="sm"
               icon={<CheckCheck />}
               onClick={() => user && markAllNotificationsRead(user.uid).catch(() => {})}
             >
               Отметить все прочитанными
-            </Button>
+            </GlassButton>
           )}
         </div>
         {items.length === 0 ? (

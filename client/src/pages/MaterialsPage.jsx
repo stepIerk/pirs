@@ -1,18 +1,19 @@
 import { useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { Globe, Library, Link2, Map as MapIcon, Plus, X } from 'lucide-react'
-import { Button, Input, SearchField } from 'glisse'
+import { Globe, Library, Link2, Map as MapIcon, Plus, Search, X } from 'lucide-react'
+import { GlassButton } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion'
+import { askConfirm } from '../components/ConfirmDialog.jsx'
 import { useSubjectLinks, useScheduleData, addGeneralLink, deleteLessonLink } from '../firebase/data'
 import { useGroup } from '../context/GroupContext'
 import { useForceRepaint } from '../utils/useForceRepaint'
 import { collectSubjects } from '../utils/scheduleModel'
-import { listVariants, itemVariants, springSoft } from '../utils/anim'
 import SubjectSection from '../components/SubjectLinks.jsx'
 import floorPlanPdf from '../assets/Планы этажей.pdf'
 
 /* Секция «Общие ссылки»: складина ссылок, которые могут пригодиться.
    Тот же стиль карточки-секции, что у предметов, удаление — только админ */
-function GeneralSection({ links, open, onToggle }) {
+function GeneralSection({ links }) {
   const { isAdmin } = useGroup()
   const [formOpen, setFormOpen] = useState(false)
   const [url, setUrl] = useState('')
@@ -48,7 +49,7 @@ function GeneralSection({ links, open, onToggle }) {
   }
 
   const remove = async (link) => {
-    if (!window.confirm(`Удалить «${link.label || link.url}»?`)) return
+    if (!(await askConfirm(`Удалить «${link.label || link.url}»?`))) return
     try {
       await deleteLessonLink(link)
     } catch (err) {
@@ -59,70 +60,48 @@ function GeneralSection({ links, open, onToggle }) {
   const countWord = links.length === 1 ? 'ссылка' : links.length < 5 ? 'ссылки' : 'ссылок'
 
   return (
-    <motion.section className="subject-card general" variants={itemVariants}>
-      <button
-        type="button"
-        className="subject-head"
-        onClick={onToggle}
-        aria-expanded={open}
-      >
-        <span className="subject-icon" aria-hidden="true">
-          <Globe size={16} />
+    <GlassAccordionItem value="__general">
+      <GlassAccordionTrigger>
+        <span className="subject-trigger-text">
+          <span className="subject-icon" aria-hidden="true">
+            <Globe size={16} />
+          </span>
+          Общие ссылки
         </span>
-        <span className="subject-name">Общие ссылки</span>
         <span className="subject-meta">{links.length} {countWord}</span>
-        <span className={`subject-chevron${open ? ' open' : ''}`} aria-hidden="true">›</span>
-      </button>
+      </GlassAccordionTrigger>
+      <GlassAccordionContent>
+        <div className="subject-body">
+          {links.length === 0 && !formOpen && (
+            <p className="mat-empty">Пока пусто — добавьте ссылку, которая может пригодиться группе.</p>
+          )}
+          {links.length > 0 && (
+            <div className="mat-list">
+              {links.map((l) => (
+                <span key={l.id} className="attach-item link">
+                  <a href={l.url} target="_blank" rel="noreferrer">
+                    <Link2 size={14} className="attach-icon" aria-hidden="true" />
+                    {l.label || l.url}
+                  </a>
+                  {isAdmin && (
+                    <GlassButton
+                      material="tinted"
+                      className="bg-red-600 text-white w-8 !px-0"
+                      size="sm"
+                      icon={<X />}
+                      aria-label="Удалить ссылку"
+                      onClick={() => remove(l)}
+                    />
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
 
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            key="general-body"
-            className="subject-body-anim"
-            initial={{ height: 0 }}
-            animate={{ height: 'auto' }}
-            exit={{ height: 0 }}
-            transition={springSoft}
-          >
-            <div className="subject-body">
-              {links.length === 0 && !formOpen && (
-                <p className="mat-empty">Пока пусто — добавьте ссылку, которая может пригодиться группе.</p>
-              )}
-              {links.length > 0 && (
-                <motion.div
-                  className="mat-list"
-                  variants={listVariants}
-                  initial="hidden"
-                  animate="show"
-                >
-                  {links.map((l) => (
-                    <motion.span
-                      key={l.id}
-                      className="attach-item link"
-                      variants={itemVariants}
-                    >
-                      <a href={l.url} target="_blank" rel="noreferrer">
-                        <Link2 size={14} className="attach-icon" aria-hidden="true" />
-                        {l.label || l.url}
-                      </a>
-                      {isAdmin && (
-                        <Button
-                          destructive
-                          size="sm"
-                          icon={<X />}
-                          aria-label="Удалить ссылку"
-                          onClick={() => remove(l)}
-                        />
-                      )}
-                    </motion.span>
-                  ))}
-                </motion.div>
-              )}
-
-              {formOpen ? (
+          {formOpen ? (
             <div className="subject-form">
               <form className="attach-form" onSubmit={submit}>
-                <Input
+                <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
                   type="url"
                   aria-label="Общая ссылка"
                   placeholder="https://ссылка"
@@ -130,7 +109,7 @@ function GeneralSection({ links, open, onToggle }) {
                   onValueChange={setUrl}
                   required
                 />
-                <Input
+                <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
                   type="text"
                   aria-label="Название"
                   placeholder="Название (необязательно)"
@@ -139,25 +118,23 @@ function GeneralSection({ links, open, onToggle }) {
                 />
                 {error && <span className="attach-error">{error}</span>}
                 <div className="attach-form-actions">
-                  <Button type="submit" variant="filled" loading={busy}>
+                  <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
                     Добавить
-                  </Button>
-                  <Button onClick={() => setFormOpen(false)}>
+                  </GlassButton>
+                  <GlassButton onClick={() => setFormOpen(false)}>
                     Отмена
-                  </Button>
+                  </GlassButton>
                 </div>
               </form>
             </div>
           ) : (
-            <Button size="sm" icon={<Plus />} onClick={() => setFormOpen(true)}>
+            <GlassButton size="sm" icon={<Plus />} onClick={() => setFormOpen(true)}>
               Добавить общую ссылку
-            </Button>
+            </GlassButton>
           )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.section>
+        </div>
+      </GlassAccordionContent>
+    </GlassAccordionItem>
   )
 }
 
@@ -170,9 +147,8 @@ export default function MaterialsPage() {
   useForceRepaint(links)
   const { template } = useScheduleData()
   const [query, setQuery] = useState('')
-  const [openSubjects, setOpenSubjects] = useState(() => new Set())
+  const [openValues, setOpenValues] = useState([])
   const [formSubject, setFormSubject] = useState(null)
-  const [generalOpen, setGeneralOpen] = useState(false)
 
   const subjectLinks = useMemo(() => {
     const map = new Map()
@@ -225,15 +201,6 @@ export default function MaterialsPage() {
     })
   }, [subjects, subjectLinks, q])
 
-  const toggle = (subject) => {
-    setOpenSubjects((prev) => {
-      const next = new Set(prev)
-      if (next.has(subject)) next.delete(subject)
-      else next.add(subject)
-      return next
-    })
-  }
-
   const matchedLinks = (subject) => {
     const all = subjectLinks.get(subject) ?? []
     if (!q) return all
@@ -257,22 +224,14 @@ export default function MaterialsPage() {
         </div>
       </header>
 
-      <a className="floor-banner" href={floorPlanPdf} target="_blank" rel="noreferrer">
-        <span className="floor-icon" aria-hidden="true"><MapIcon size={20} /></span>
-        <span className="floor-text">
-          <strong>Карта этажей</strong>
-          <span>PDF · схема корпусов</span>
-        </span>
-        <span className="floor-arrow" aria-hidden="true">↗</span>
-      </a>
-
-      <SearchField
+      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+        start={<Search />}
         aria-label="Поиск по названиям ссылок"
         placeholder="Поиск по названиям ссылок…"
         value={query}
         onValueChange={setQuery}
         clearable
-        style={{ width: '100%' }}
+        className="w-full"
       />
 
       {visibleSubjects.length === 0 && !showGeneral ? (
@@ -280,29 +239,43 @@ export default function MaterialsPage() {
           {q ? 'Ничего не найдено — попробуйте другой запрос.' : 'Предметов пока нет.'}
         </p>
       ) : (
-        <motion.div className="subject-list" variants={listVariants} initial="hidden" animate="show">
+        <GlassAccordion
+          variant="tiles"
+          multiple
+          optics={{ borderAlpha: 0, outlineAlpha: 0 }}
+          aria-label="Материалы по предметам"
+          className="subject-list"
+          value={q ? [...(showGeneral ? ['__general'] : []), ...visibleSubjects] : openValues}
+          onValueChange={setOpenValues}
+        >
           {showGeneral && (
-            <GeneralSection
-              links={visibleGeneral}
-              open={q ? true : generalOpen}
-              onToggle={() => setGeneralOpen((v) => !v)}
-            />
+            <GeneralSection links={visibleGeneral} />
           )}
           {visibleSubjects.map((subject) => (
             <SubjectSection
               key={subject}
               subject={subject}
               links={matchedLinks(subject)}
-              open={q ? true : openSubjects.has(subject)}
-              onToggle={() => toggle(subject)}
               formOpen={formSubject === subject}
               onFormOpen={() => setFormSubject(subject)}
               onFormClose={() => setFormSubject(null)}
             />
           ))}
-
-        </motion.div>
+        </GlassAccordion>
       )}
+
+      {/* Доп. материал отдельно внизу списка, а не баннером сверху */}
+      <section className="materials-extra" aria-label="Дополнительно">
+        <h2 className="materials-extra-title">Дополнительно</h2>
+        <a className="attach-item link materials-extra-link" href={floorPlanPdf} target="_blank" rel="noreferrer">
+          <MapIcon size={16} className="attach-icon" aria-hidden="true" />
+          <span className="materials-extra-text">
+            Карта этажей
+            <span>PDF · схема корпусов</span>
+          </span>
+          <span className="floor-arrow" aria-hidden="true">↗</span>
+        </a>
+      </section>
 
     </div>
   )

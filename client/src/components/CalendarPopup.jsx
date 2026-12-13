@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Button, Sheet } from 'glisse'
+import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
+import { GlassButton } from '@/components/liquid-glass'
+import { GlassPopover, GlassPopoverContent, GlassPopoverTrigger } from '@/components/liquid-glass/glass-popover'
 import {
   addDays, fromISODate, startOfWeek, toISODate, todayISO,
   formatRuDate, formatMonthYear, weekdayKeyOf, DAY_LABELS, WEEK_KEYS,
@@ -15,12 +16,9 @@ function monthStartOf(iso) {
 }
 
 /**
- * Календарь выбора даты — Glisse Sheet (панель снизу: свайп вниз,
- * Escape и тап снаружи закрывают; затемнение и стеклопанель — из Glisse).
- * Внешний API прежний: { open, selectedDate, onPick, onClose }.
- * Содержимое монтируется только при открытии, поэтому показываемый месяц
- * задаётся инициализатором useState: при каждом открытии это месяц
- * выбранной даты (без setState в эффекте).
+ * Календарь выбора даты — GlassPopover из Liquid Glass UI: кнопка календаря
+ * разворачивается в панель с сеткой дней. Внешний API прежний:
+ * { open, selectedDate, onPick, onClose } (open управляет поповером).
  */
 function CalendarWindow({ selectedDate, onPick, onClose }) {
   const [viewMonth, setViewMonth] = useState(() => monthStartOf(selectedDate))
@@ -36,17 +34,19 @@ function CalendarWindow({ selectedDate, onPick, onClose }) {
   const pick = (iso) => { onPick(iso); onClose() }
 
   return (
-    <div className="calendar calendar-sheet-inner">
+    <div className="calendar">
       <div className="calendar-head">
-        <Button
+        <GlassButton
           size="lg"
+          className="w-12 !px-0"
           icon={<ChevronLeft />}
           onClick={() => shift(-1)}
           aria-label="Предыдущий месяц"
         />
         <div className="calendar-month" aria-live="polite">{formatMonthYear(viewMonth)}</div>
-        <Button
+        <GlassButton
           size="lg"
+          className="w-12 !px-0"
           icon={<ChevronRight />}
           onClick={() => shift(1)}
           aria-label="Следующий месяц"
@@ -91,24 +91,33 @@ function CalendarWindow({ selectedDate, onPick, onClose }) {
       </div>
 
       <div className="calendar-foot">
-        <Button variant="filled" style={{ width: '100%' }} onClick={() => pick(today)}>
+        <GlassButton
+          material="tinted"
+          className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 w-full"
+          onClick={() => pick(today)}
+        >
           Сегодня
-        </Button>
+        </GlassButton>
       </div>
     </div>
   )
 }
 
-export default function CalendarPopup({ open, selectedDate, onPick, onClose }) {
-  if (!open) return null
+export default function CalendarPopup({ open, onOpen, selectedDate, onPick, onClose }) {
   return (
-    <Sheet
-      open
-      onOpenChange={(isOpen) => { if (!isOpen) onClose() }}
-      aria-label="Календарь"
-      handle
+    <GlassPopover
+      open={open}
+      onOpenChange={(isOpen) => { if (isOpen) onOpen?.(); else onClose() }}
     >
-      <CalendarWindow selectedDate={selectedDate} onPick={onPick} onClose={onClose} />
-    </Sheet>
+      <GlassPopoverTrigger
+        className="day-cal-btn w-12 !px-0"
+        aria-label="Открыть календарь"
+      >
+        <CalendarDays />
+      </GlassPopoverTrigger>
+      <GlassPopoverContent over="edge" side="bottom" align="end" className="w-auto">
+        <CalendarWindow selectedDate={selectedDate} onPick={onPick} onClose={onClose} />
+      </GlassPopoverContent>
+    </GlassPopover>
   )
 }

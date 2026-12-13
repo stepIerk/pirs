@@ -192,9 +192,8 @@
 
 .attach-form { display: flex; flex-direction: column; gap: 8px; }
 
-/* Текстовые поля — Glisse Input во всю ширину формы.
-   Файл native (у Glisse нет file-контрола) — плоским полем в том же духе. */
-.attach-form .lg-input { max-width: none; }
+/* Текстовые поля — GlassInput во всю ширину формы (класс w-full в JSX).
+   Файл native (у кита нет file-контрола) — плоским полем в том же духе. */
 
 .attach-form .attach-file {
   width: 100%;

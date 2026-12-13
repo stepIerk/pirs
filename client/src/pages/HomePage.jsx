@@ -1,11 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { animate, motion, useMotionValue } from 'motion/react'
-import { CalendarDays } from 'lucide-react'
-import { Button, SegmentedControl } from 'glisse'
+import { animate, motion, useMotionValue, useTransform } from 'motion/react'
+import { GlassTabs } from '@/components/liquid-glass'
 import LessonCard from '../components/LessonCard.jsx'
-const CalendarPopup = lazy(() => import('../components/CalendarPopup.jsx'))  // Glisse Sheet тянет большой чанк — только по открытию календаря
-import { quickListVariants, scaleIn, trackSettle, SWIPE_OFFSET, SWIPE_VELOCITY } from '../utils/anim'
+import CalendarPopup from '../components/CalendarPopup.jsx'
+import { quickListVariants, scaleIn, trackSettle } from '../utils/anim'
 import { useDaysMaterials, useScheduleData } from '../firebase/data'
 import { EMPTY_MATERIALS, indexDayMaterials } from '../utils/materials'
 import { useForceRepaint } from '../utils/useForceRepaint'
@@ -146,8 +145,21 @@ function HomePage() {
   // после отпускания гонялся бы с нашей программной доводкой до края
   // (два писателя в trackX = дёрганный свайп). Доводку всегда делаем сами.
   const trackX = useMotionValue(0)
-  // Ref на вьюпорт карусели — для ширины шага при программном переходе
+  // Ref на вьюпорт карусели — для ширины шага при программном переходе.
+  // Объявлен ДО trackXDisplay: useTransform сразу вычисляет начальное
+  // значение и колбэк читает ref в момент рендера (TDZ-ловушка).
   const viewportRef = useRef(null)
+  // Отображаемое смещение: внутри одной панели — честные 1:1 за пальцем,
+  // дальше ширины экрана — rubber-band (сопротивление с затуханием):
+  // трек нельзя утащить в пустоту на несколько экранов, а на краях
+  // (пределы ±ширина) он тянется как резина и возвращается пружиной.
+  // Сырое trackX при этом остаётся физикой для velocity/resume-математики.
+  const trackXDisplay = useTransform(trackX, (v) => {
+    const width = viewportRef.current?.clientWidth || 390
+    const abs = Math.abs(v)
+    if (abs <= width) return v
+    return Math.sign(v) * (width + (abs - width) * 0.3)
+  })
   // Ref на сам трек — для резерва высоты при смене дня
   const trackRef = useRef(null)
   // Переход «трек едет к краю»: { target, dir, controls } или null.
@@ -220,7 +232,10 @@ function HomePage() {
   // или доезд к краю (смена дня). Контролы сохраняются в settleAnimRef.
   const settleTo = useCallback((x) => {
     stopSettle()
-    const anim = animate(trackX, x, trackSettle)
+    // Скорость отпускания пальца уходит в пружину: доводка стартует
+    // с той же скоростью, с какой палец отпустил трек, а не с нуля —
+    // движение получается продолжением жеста, а не отдельным рывком.
+    const anim = animate(trackX, x, { ...trackSettle, velocity: trackX.getVelocity() })
     settleAnimRef.current = anim
     anim.then(
       () => { if (settleAnimRef.current === anim) settleAnimRef.current = null },
@@ -243,7 +258,7 @@ function HomePage() {
       trackResetRef.current = true
       return
     }
-    const controls = animate(trackX, -dir * width, trackSettle)
+    const controls = animate(trackX, -dir * width, { ...trackSettle, velocity: trackX.getVelocity() })
     transitionRef.current = { target, dir, controls }
     // Второй колбэк гасит отмену (новый жест прервал доводку через .stop())
     controls.then(finishTransition, () => {})
@@ -301,52 +316,54 @@ function HomePage() {
     resumeRef.current = { dir: 0, startX: 0 }
   }, [stopSettle, trackX])
 
-  // Конец жеста: сдвиг/флик за порог — смена дня (трек пружиной до края),
-  // иначе пружина возвращает трек в 0. Доводку всегда делаем сами,
-  // т.к. у трека нет dragConstraints (см. выше).
+  // Конец жеста: снап по проекции точки покоя — текущее смещение плюс
+  // вклад скорости отпускания (как в iOS-скролле). Порог — доля ширины
+  // экрана, а не фиксированные пиксели: флик с места без дистанции
+  // страницу не листает, а уверенный вестибулярный флик — листает.
+  // Доводку всегда делаем сами пружиной с velocity отпускания (см. settleTo).
   const onTrackDragEnd = useCallback((_, info) => {
     setDragActive(false)
     lastDragEndRef.current = performance.now()
     const width = viewportRef.current?.clientWidth || 1
-    // Жест продолжил едущий к краю переход: прогресс считаем от сдвига
-    // на старте перехвата (а не от 0 — иначе «доеханный» переход отменится)
+    // Жест продолжил едущий к краю переход: смещение считаем от старта
+    // перехвата (а не от 0 — иначе «доеханный» переход отменится)
     const resume = resumeRef.current
     resumeRef.current = { dir: 0, startX: 0 }
     if (transitionRef.current) return
-    if (resume.dir !== 0) {
-      const total = resume.startX + info.offset.x // сдвиг от начала доводки
-      const done = -resume.dir * total / width // доля пути к краю [0..1+]
-      if (done > 0.4 || (-resume.dir * info.velocity.x > SWIPE_VELOCITY && done > 0.12)) {
-        goPage(resume.dir)
-      } else {
-        // Захваченный переход отменили — возвращаемся на текущую дату
-        setDotDate(selectedDateRef.current)
-        settleTo(0)
-      }
-      return
-    }
-    const { offset, velocity } = info
+    const total = (resume.dir ? resume.startX : 0) + info.offset.x
+    const projected = total + info.velocity.x * 0.18
     let dir = 0
-    if (offset.x <= -SWIPE_OFFSET || velocity.x <= -SWIPE_VELOCITY) dir = 1
-    else if (offset.x >= SWIPE_OFFSET || velocity.x >= SWIPE_VELOCITY) dir = -1
-    if (dir === 0) {
-      settleTo(0)
+    if (projected <= -width * 0.25) dir = 1
+    else if (projected >= width * 0.25) dir = -1
+    if (dir !== 0) {
+      goPage(dir)
       return
     }
-    goPage(dir)
+    // Не дотянул до соседнего дня: возврат в 0 пружиной.
+    // Если перехватили чужую доводку к краю — откатываем подсветку дней назад.
+    if (resume.dir !== 0) setDotDate(selectedDateRef.current)
+    settleTo(0)
   }, [goPage, setDotDate, settleTo])
 
-  // Тап по точке недели: несколько дней подряд — каскад (видно, куда прыгнули),
-  // соседний день — как свайп (трек пружиной до края). Доводка не прерывается.
+  // Тап по дню недели: несколько дней подряд — каскад (видно, куда прыгнули),
+  // соседний день — как свайп (трек пружиной до края). Идущая доводка
+  // прерывается тапом сразу: отменяем её и едем к выбранному дню, не дожидаясь конца.
   const pickDate = useCallback((iso) => {
     stopSettle() // тап во время возврата в 0 — начинаем прыжок с чистого трека
     const from = selectedDateRef.current
-    if (iso === from || transitionRef.current) return
+    if (iso === from) return
+    if (transitionRef.current) {
+      transitionRef.current.controls.stop()
+      transitionRef.current = null
+      resumeRef.current = { dir: 0, startX: 0 }
+      setDotDate(from)
+    }
     const diffDays = Math.round((fromISODate(iso) - fromISODate(from)) / 86400000)
     if (Math.abs(diffDays) === 1) {
       goPage(diffDays)
       return
     }
+    trackResetRef.current = true // трек мог быть сдвинут прерванной доводкой — вернём в 0 при монтаже
     setDotDate(iso) // при каскадном прыжке точки обновляем сразу же
     setNavMode('cascade')
     setSelectedDate(iso)
@@ -361,16 +378,32 @@ function HomePage() {
     }
   }, [])
 
+  // Кнопка календаря живёт только в центральной панели, но место под неё
+  // зарезервировано и в боковых (заглушка того же размера): строка заголовка
+  // во всех панелях одинаковой высоты, поэтому после свайпа страница
+  // не дёргается от «появившейся» кнопки.
+  const calendarAction = (
+    <CalendarPopup
+      open={calendarOpen}
+      onOpen={() => setCalendarOpen(true)}
+      selectedDate={selectedDate}
+      onPick={pickDate}
+      onClose={() => setCalendarOpen(false)}
+    />
+  )
+  const calendarSpacer = <span className="day-cal-btn day-cal-placeholder" aria-hidden="true" />
+
   return (
     <div className="wrap page-home">
 
       {/* Выбор дня недели — Glisse SegmentedControl: число крупно,
           день недели мельче под ним, сегодня отмечено точкой */}
       <nav className="day-dots" aria-label="Дни недели">
-        <SegmentedControl
+        <GlassTabs
           aria-label="Дни недели"
           size="lg"
-          items={weekDates.map((date) => {
+          className="day-seg w-full [&>*]:flex-1"
+          options={weekDates.map((date) => {
             const key = weekdayKeyOf(date)
             return {
               value: date,
@@ -387,6 +420,7 @@ function HomePage() {
           onValueChange={(v) => { if (v) pickDate(v) }}
         />
       </nav>
+      {/* Календарь (кнопка — в заголовке дня, см. calendarAction ниже) */}
 
       <main>
         {/* Карусель на motion: три панели (вчера/сегодня/завтра) всегда
@@ -398,7 +432,7 @@ function HomePage() {
           <motion.div
             className="day-track"
             ref={trackRef}
-            style={{ x: trackX, touchAction: 'pan-y' }}
+            style={{ x: trackXDisplay, touchAction: 'pan-y' }}
             drag="x"
             dragDirectionLock
             dragMomentum={false}
@@ -416,6 +450,7 @@ function HomePage() {
               materials={materialsByDate[prevDate]}
               nowMinutes={nowMinutes}
               today={today}
+              calendarAction={calendarSpacer}
             />
             <DayPane
               key={selectedDate}
@@ -426,18 +461,7 @@ function HomePage() {
               materials={materialsByDate[selectedDate]}
               nowMinutes={nowMinutes}
               today={today}
-              calendarAction={(
-                <Button
-                  size="lg"
-                  className="day-cal-btn"
-                  variant={calendarOpen ? 'filled' : undefined}
-                  icon={<CalendarDays />}
-                  onClick={() => setCalendarOpen(true)}
-                  aria-label="Открыть календарь"
-                  aria-haspopup="dialog"
-                  aria-expanded={calendarOpen}
-                />
-              )}
+              calendarAction={calendarAction}
             />
             <DayPane
               key={nextDate}
@@ -449,6 +473,7 @@ function HomePage() {
               materials={materialsByDate[nextDate]}
               nowMinutes={nowMinutes}
               today={today}
+              calendarAction={calendarSpacer}
             />
           </motion.div>
         </div>
@@ -465,18 +490,8 @@ function HomePage() {
         <Link className="admin-link" to="/admin">Для админа</Link> */}
       </div>
 
-      {/* Календарь: выбор любой даты. pickDate сам решает —
-          соседний день перелистываем свайпом, дальний прыгаем каскадом */}
-      {calendarOpen && (
-        <Suspense fallback={null}>
-          <CalendarPopup
-            open={calendarOpen}
-            selectedDate={selectedDate}
-            onPick={pickDate}
-            onClose={() => setCalendarOpen(false)}
-          />
-        </Suspense>
-      )}
+      {/* Календарь: выбор любой даты — кнопка в заголовке дня (calendarAction);
+          pickDate сам решает: соседний день свайпом, дальний прыгаем каскадом */}
     </div>
   )
 }

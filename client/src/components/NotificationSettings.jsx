@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bell, BellOff } from 'lucide-react'
-import { Button, Switch } from 'glisse'
+import { GlassButton } from '@/components/liquid-glass'
+import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
 import { saveNotificationPrefs } from '../firebase/data'
@@ -77,8 +78,10 @@ export default function NotificationSettings() {
           <span>{row.label}</span>
           <Switch
             aria-label={row.label}
+            label=""
+            color="#1e8a6b"
             checked={Boolean(prefs[row.id])}
-            onCheckedChange={(checked) => togglePref(row.id, checked)}
+            onChange={(checked) => togglePref(row.id, checked)}
           />
         </div>
       ))}
@@ -93,9 +96,9 @@ export default function NotificationSettings() {
           </span>
         </span>
         {getStoredPushToken() ? (
-          <Button icon={<BellOff />} loading={busy} onClick={onDisablePush}>Выключить</Button>
+          <GlassButton icon={<BellOff />} disabled={busy} onClick={onDisablePush}>Выключить</GlassButton>
         ) : (
-          <Button variant="filled" icon={<Bell />} loading={busy} onClick={onEnablePush}>Включить</Button>
+          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Bell />} disabled={busy} onClick={onEnablePush}>Включить</GlassButton>
         )}
       </div>
 

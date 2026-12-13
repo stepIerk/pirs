@@ -1,6 +1,86 @@
-/* ---------- Нижний таб-бар ---------- */
-/* Сам бар — Glisse TabBar (геометрия обёртки — .tab-bar-wrap в surfaces.css).
-   Здесь только место под баром, чтобы контент не уходил под него. */
+/* ---------- Нижний таб-бар: своя разметка + GlassLens ---------- */
+/* Контейнер — стеклянная подложка (полупрозрачная тема + рамка), линза
+   GlassLens путешествует между вкладками и при нажатии открывается
+   из точки касания. Активная вкладка — основной текст, остальные muted. */
+
+.nav-tabs {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  /* Подложка плотная: бар плавает над карточками, текст под ним
+     не должен просвечивать и мешать подписям вкладок */
+  background: color-mix(in srgb, var(--surface-strong) 82%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+
+.nav-tab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px 5px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.nav-tab svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.nav-tab-content {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.nav-tab-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.nav-tab-active { color: var(--text); }
+
+/* Плоская подсветка выбранной вкладки (линза kit её замещает в полёте):
+   просто серый филл без окантовки и бордера. Фон обязан быть сплошным:
+   линза берёт RGB фона подсветки и отбрасывает альфу — с полупрозрачным
+   color-mix она красилась в чистый чёрный (белый в тёмной) на время полёта. */
+.nav-tab-highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #e3e3e7;
+}
+
+html[data-theme='dark'] .nav-tab-highlight {
+  background: #3d3d44;
+}
+
+[data-glass-moving] .nav-tab-highlight { opacity: 0; }
+[data-glass-traveling] .nav-tab-active { color: var(--muted); }
+
+/* ---------- Место под таб-бар ---------- */
 
 /* Место под таб-бар: контент не уходит под него (ниже в каскаде — побеждает).
    Нижний отступ ФИКСИРОВАННЫЙ: safe-area снизу в PWA standalone уводит

@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
-import { Button, Checkbox, Input, Select } from 'glisse'
+import { GlassButton } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassSelect } from '@/components/liquid-glass/glass-select'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { makeLesson } from '../utils/scheduleModel'
 
 const KIND_OPTIONS = [
@@ -54,66 +57,66 @@ function DayEditor({ initial, onSave, saving }) {
           <legend>
             Пара {i + 1}
             <span className="lesson-edit-tools">
-              <Button size="sm" icon={<ArrowUp />} aria-label="Выше" onClick={() => move(i, -1)} />
-              <Button size="sm" icon={<ArrowDown />} aria-label="Ниже" onClick={() => move(i, 1)} />
-              <Button destructive size="sm" icon={<X />} aria-label="Удалить пару" onClick={() => remove(i)} />
+              <GlassButton size="sm" icon={<ArrowUp />} aria-label="Выше" onClick={() => move(i, -1)} />
+              <GlassButton size="sm" icon={<ArrowDown />} aria-label="Ниже" onClick={() => move(i, 1)} />
+              <GlassButton material="tinted" className="bg-red-600 text-white" size="sm" icon={<X />} aria-label="Удалить пару" onClick={() => remove(i)} />
             </span>
           </legend>
 
           <div className="lesson-edit-grid">
             <label className="field">
               <span>Начало</span>
-              <Input type="time" aria-label={`Начало пары ${i + 1}`} value={lesson.start ?? ''} onValueChange={(v) => update(i, 'start', v)} />
+              <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="time" aria-label={`Начало пары ${i + 1}`} value={lesson.start ?? ''} onValueChange={(v) => update(i, 'start', v)} />
             </label>
             <label className="field">
               <span>Конец</span>
-              <Input type="time" aria-label={`Конец пары ${i + 1}`} value={lesson.end ?? ''} onValueChange={(v) => update(i, 'end', v)} />
+              <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="time" aria-label={`Конец пары ${i + 1}`} value={lesson.end ?? ''} onValueChange={(v) => update(i, 'end', v)} />
             </label>
             <label className="field">
               <span>Подпись</span>
-              <Input type="text" aria-label={`Подпись пары ${i + 1}`} value={lesson.pair ?? ''} placeholder="3 пара" onValueChange={(v) => update(i, 'pair', v)} />
+              <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" aria-label={`Подпись пары ${i + 1}`} value={lesson.pair ?? ''} placeholder="3 пара" onValueChange={(v) => update(i, 'pair', v)} />
             </label>
             <label className="field field-checkbox">
               <span>Окно</span>
-              <Checkbox aria-label={`Окно у пары ${i + 1}`} checked={Boolean(lesson.empty)} onCheckedChange={(c) => toggleEmpty(i, c)} />
+              <Checkbox label="" color="#1e8a6b" aria-label={`Окно у пары ${i + 1}`} checked={Boolean(lesson.empty)} onChange={(c) => toggleEmpty(i, c)} />
             </label>
             {!lesson.empty && (
               <>
-                <label className="field">
-                  <span>Вид</span>
-                  <Select
-                    aria-label={`Вид пары ${i + 1}`}
+                <div className="field">
+                  <GlassSelect
+                    label="Вид"
+                    className="w-full"
                     value={lesson.kind ?? 'other'}
-                    onValueChange={(v) => update(i, 'kind', v)}
-                    items={KIND_OPTIONS.map((k) => ({ value: k.value, label: k.label }))}
+                    onValueChange={(v) => update(i, 'kind', v ?? 'other')}
+                    options={KIND_OPTIONS.map((k) => ({ value: k.value, label: k.label }))}
                   />
-                </label>
+                </div>
                 <label className="field">
                   <span>Тип</span>
-                  <Input type="text" aria-label={`Тип пары ${i + 1}`} value={lesson.type ?? ''} placeholder="Лекция / Семинар" onValueChange={(v) => update(i, 'type', v)} />
+                  <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" aria-label={`Тип пары ${i + 1}`} value={lesson.type ?? ''} placeholder="Лекция / Семинар" onValueChange={(v) => update(i, 'type', v)} />
                 </label>
                 <label className="field field-wide">
                   <span>Предмет</span>
-                  <Input type="text" aria-label={`Предмет пары ${i + 1}`} value={lesson.subject ?? ''} onValueChange={(v) => update(i, 'subject', v)} />
+                  <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" aria-label={`Предмет пары ${i + 1}`} value={lesson.subject ?? ''} onValueChange={(v) => update(i, 'subject', v)} />
                 </label>
                 <label className="field field-wide">
                   <span>Преподаватель</span>
-                  <Input type="text" aria-label={`Преподаватель пары ${i + 1}`} value={lesson.teacher ?? ''} onValueChange={(v) => update(i, 'teacher', v)} />
+                  <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" aria-label={`Преподаватель пары ${i + 1}`} value={lesson.teacher ?? ''} onValueChange={(v) => update(i, 'teacher', v)} />
                 </label>
                 <label className="field">
                   <span>Кабинет</span>
-                  <Input type="text" aria-label={`Кабинет пары ${i + 1}`} value={lesson.room ?? ''} onValueChange={(v) => update(i, 'room', v)} />
+                  <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" aria-label={`Кабинет пары ${i + 1}`} value={lesson.room ?? ''} onValueChange={(v) => update(i, 'room', v)} />
                 </label>
                 <label className="field">
                   <span>Заметка</span>
-                  <Input type="text" aria-label={`Заметка пары ${i + 1}`} value={lesson.note ?? ''} onValueChange={(v) => update(i, 'note', v)} />
+                  <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" aria-label={`Заметка пары ${i + 1}`} value={lesson.note ?? ''} onValueChange={(v) => update(i, 'note', v)} />
                 </label>
               </>
             )}
             {lesson.empty && (
               <label className="field field-wide">
                 <span>Текст окна</span>
-                <Input type="text" aria-label={`Текст окна пары ${i + 1}`} value={lesson.empty ?? ''} onValueChange={(v) => update(i, 'empty', v)} />
+                <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" aria-label={`Текст окна пары ${i + 1}`} value={lesson.empty ?? ''} onValueChange={(v) => update(i, 'empty', v)} />
               </label>
             )}
           </div>
@@ -121,10 +124,10 @@ function DayEditor({ initial, onSave, saving }) {
       ))}
 
       <div className="day-editor-actions">
-        <Button icon={<Plus />} onClick={add}>Добавить пару</Button>
-        <Button variant="filled" loading={saving} onClick={() => onSave(lessons)}>
+        <GlassButton icon={<Plus />} onClick={add}>Добавить пару</GlassButton>
+        <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={saving} onClick={() => onSave(lessons)}>
           Сохранить
-        </Button>
+        </GlassButton>
       </div>
     </div>
   )

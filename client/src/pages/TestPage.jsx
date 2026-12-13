@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { Button, SegmentedControl, TabBar } from 'glisse'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import NavTabs from '../components/NavTabs.jsx'
 import {
   Bell, BookOpenText, CalendarDays, ClipboardList, DoorOpen, FileText,
   Link2, Moon, NotebookPen, Sun, User, UserRound,
@@ -286,10 +287,11 @@ export default function TestPage() {
     <div className="wrap page-home">
       {/* Панель дней недели — как на главной: фиксирована сверху */}
       <nav className="day-dots" aria-label="Дни недели">
-        <SegmentedControl
+        <GlassTabs
           aria-label="Дни недели"
           size="lg"
-          items={weekDates.map((date) => {
+          className="day-seg w-full [&>*]:flex-1"
+          options={weekDates.map((date) => {
             const key = weekdayKeyOf(date)
             return {
               value: date,
@@ -311,7 +313,7 @@ export default function TestPage() {
         {/* Строка группы с переключателем темы */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '2px 2px 10px' }}>
           <span className="muted">Группа 118 · ВМК · бакалавриат, 1 курс</span>
-          <Button
+          <GlassButton
             size="lg"
             icon={theme === 'dark' ? <Sun /> : <Moon />}
             onClick={toggleTheme}
@@ -326,15 +328,12 @@ export default function TestPage() {
               <span className="day-date"> · {formatRuDate(selectedDate)}</span>
               {isSelectedToday && <span className="today-chip">сегодня</span>}
             </h2>
-            <Button
-              size="lg"
-              className="day-cal-btn"
-              variant={calendarOpen ? 'filled' : undefined}
-              icon={<CalendarDays />}
-              onClick={() => setCalendarOpen(true)}
-              aria-label="Открыть календарь"
-              aria-haspopup="dialog"
-              aria-expanded={calendarOpen}
+            <CalendarPopup
+              open={calendarOpen}
+              onOpen={() => setCalendarOpen(true)}
+              selectedDate={selectedDate}
+              onPick={setSelectedDate}
+              onClose={() => setCalendarOpen(false)}
             />
           </div>
           <div className="day-meta">
@@ -397,19 +396,12 @@ export default function TestPage() {
         </motion.section>
       </main>
 
-      <CalendarPopup
-        open={calendarOpen}
-        selectedDate={selectedDate}
-        onPick={setSelectedDate}
-        onClose={() => setCalendarOpen(false)}
-      />
-
       {/* Нижний таб-бар — как в приложении, ведёт только выделение */}
       <div className="tab-bar-wrap">
-        <TabBar
-          aria-label="Основные разделы"
+        <NavTabs
+          ariaLabel="Основные разделы"
           value={tabValue}
-          onValueChange={setTabValue}
+          onChange={setTabValue}
           items={[
             { value: 'schedule', label: 'Расписание', icon: <CalendarDays /> },
             { value: 'homework', label: 'Дз', icon: <NotebookPen /> },

@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
 import { Link2, Plus, X } from 'lucide-react'
-import { Button, Input } from 'glisse'
+import { GlassButton } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion'
+import { askConfirm } from './ConfirmDialog.jsx'
 import { addLessonLink, deleteLessonLink } from '../firebase/data'
 import { useGroup } from '../context/GroupContext'
-import { listVariants, itemVariants } from '../utils/anim'
 
 /** Нормализация URL: добавляем https://, если схемы нет */
 function normalizeUrl(raw) {
@@ -41,7 +42,7 @@ export function LinkAddForm({ subject, onDone }) {
 
   return (
     <form className="attach-form" onSubmit={submit}>
-      <Input
+      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
         type="url"
         aria-label="Ссылка на материал"
         placeholder="https://ссылка на материал"
@@ -49,7 +50,7 @@ export function LinkAddForm({ subject, onDone }) {
         onValueChange={setUrl}
         required
       />
-      <Input
+      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
         type="text"
         aria-label="Название"
         placeholder="Название (необязательно)"
@@ -58,19 +59,19 @@ export function LinkAddForm({ subject, onDone }) {
       />
       {error && <span className="attach-error">{error}</span>}
       <div className="attach-form-actions">
-        <Button type="submit" variant="filled" loading={busy}>
+        <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
           Добавить
-        </Button>
+        </GlassButton>
       </div>
     </form>
   )
 }
 
-function SubjectSection({ subject, links, open, onToggle, formOpen, onFormOpen, onFormClose }) {
+function SubjectSection({ subject, links, formOpen, onFormOpen, onFormClose }) {
   const { isAdmin } = useGroup()
 
   const remove = async (link) => {
-    if (!window.confirm(`Удалить ссылку «${link.label || link.url}»?`)) return
+    if (!(await askConfirm(`Удалить ссылку «${link.label || link.url}»?`))) return
     try {
       await deleteLessonLink(link)
     } catch (err) {
@@ -81,82 +82,56 @@ function SubjectSection({ subject, links, open, onToggle, formOpen, onFormOpen, 
   const countWord = links.length === 1 ? 'ссылка' : links.length < 5 ? 'ссылки' : 'ссылок'
 
   return (
-    <motion.section className="subject-card" variants={itemVariants}>
-      <button
-        type="button"
-        className="subject-head"
-        onClick={onToggle}
-        aria-expanded={open}
-      >
-        <span className="subject-name">{subject}</span>
+    <GlassAccordionItem value={subject}>
+      <GlassAccordionTrigger>
+        <span className="subject-trigger-text">{subject}</span>
         <span className="subject-meta">{links.length} {countWord}</span>
-        <span className={`subject-chevron${open ? ' open' : ''}`} aria-hidden="true">›</span>
-      </button>
-
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            key="subject-body"
-            className="subject-body-anim"
-            initial={{ height: 0 }}
-            animate={{ height: 'auto' }}
-            exit={{ height: 0 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-          >
-            <div className="subject-body">
-              {links.length === 0 && !formOpen && (
-                <p className="mat-empty">
-                  Ссылок по предмету пока нет — добавьте первой.
-                </p>
-              )}
-              {links.length > 0 && (
-                <motion.div
-                  className="mat-list"
-                  variants={listVariants}
-                  initial="hidden"
-                  animate="show"
-                >
-                  {links.map((l) => (
-                    <motion.span
-                      key={l.id}
-                      className="attach-item link"
-                      variants={itemVariants}
-                    >
-                      <a href={l.url} target="_blank" rel="noreferrer">
-                        <Link2 size={14} className="attach-icon" aria-hidden="true" />
-                        {l.label || l.url}
-                      </a>
-                      {isAdmin && (
-                        <Button
-                          destructive
-                          size="sm"
-                          icon={<X />}
-                          aria-label="Удалить ссылку"
-                          onClick={() => remove(l)}
-                        />
-                      )}
-                    </motion.span>
-                  ))}
-                </motion.div>
-              )}
+      </GlassAccordionTrigger>
+      <GlassAccordionContent>
+        <div className="subject-body">
+          {links.length === 0 && !formOpen && (
+            <p className="mat-empty">
+              Ссылок по предмету пока нет — добавьте первой.
+            </p>
+          )}
+          {links.length > 0 && (
+            <div className="mat-list">
+              {links.map((l) => (
+                <span key={l.id} className="attach-item link">
+                  <a href={l.url} target="_blank" rel="noreferrer">
+                    <Link2 size={14} className="attach-icon" aria-hidden="true" />
+                    {l.label || l.url}
+                  </a>
+                  {isAdmin && (
+                    <GlassButton
+                      material="tinted"
+                      className="bg-red-600 text-white w-8 !px-0"
+                      size="sm"
+                      icon={<X />}
+                      aria-label="Удалить ссылку"
+                      onClick={() => remove(l)}
+                    />
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
 
           {formOpen ? (
             <div className="subject-form">
               <LinkAddForm subject={subject} onDone={onFormClose} />
-              <Button size="sm" onClick={onFormClose}>
+              <GlassButton size="sm" onClick={onFormClose}>
                 Отмена
-              </Button>
+              </GlassButton>
             </div>
           ) : (
-            <Button size="sm" icon={<Plus />} onClick={onFormOpen}>
+            <GlassButton size="sm" icon={<Plus />} onClick={onFormOpen}>
               Добавить ссылку
-            </Button>
+            </GlassButton>
           )}
-          </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.section>
+        </div>
+      </GlassAccordionContent>
+    </GlassAccordionItem>
   )
 }
 

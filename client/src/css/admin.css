@@ -39,7 +39,7 @@
   color: var(--muted);
 }
 
-.admin-user .lg-button { white-space: nowrap; }
+.admin-user button { white-space: nowrap; }
 
 .admin-card {
   padding: 18px;
@@ -53,16 +53,6 @@
 .admin-card h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: -0.02em; }
 .admin-card h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); }
 
-/* Выбор дня недели в шаблоне — Glisse SegmentedControl во всю ширину.
-   Сегменты у Glisse фиксированной ширины (--lg-tab-width), а линза едет
-   по слотам (ширина бара / число сегментов) — ширина сегмента обязана
-   равняться слоту: ширина контейнера / 7 дней (см. surfaces.css). */
-.admin-tabs { margin: 10px 0 14px; container-type: inline-size; }
-.admin-tabs .lg-segmented {
-  width: 100%;
-  --lg-tab-width: 84px;
-  --lg-tab-width: calc(100cqw / 7);
-}
 
 .admin-form { display: flex; flex-direction: column; gap: 10px; }
 
@@ -87,11 +77,7 @@
 
 /* Поля внутри .field — Glisse Input/Select/Checkbox: их вид задаёт сам Glisse.
    Textarea здесь нет (она внутри Glisse Glass, см. .glass-wrap в surfaces.css). */
-.field .lg-input,
-.field .lg-select { width: 100%; max-width: none; }
 
-/* Тот же фикс переполнения, что в .auth-field (длинные пункты селекта) */
-.field .lg-select select { width: 100%; min-width: 0; }
 
 .field-wide { flex: 1 1 100%; }
 .field-checkbox { flex-direction: row; align-items: center; gap: 8px; }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Input } from 'glisse'
+import { GlassButton } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { addNote } from '../firebase/data'
 import { uploadNoteFile, MAX_NOTE_SIZE } from '../firebase/yandexStorage'
 import { useAuth } from '../context/AuthContext'
@@ -49,7 +50,7 @@ function NotesAddForm({ subject, lessonKey, date, onDone, onCancel }) {
 
   return (
     <form className="attach-form" onSubmit={submit}>
-      <Input
+      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
         type="text"
         aria-label="Название конспекта"
         placeholder="Название (например: конспект лекции №1)"
@@ -62,7 +63,7 @@ function NotesAddForm({ subject, lessonKey, date, onDone, onCancel }) {
         aria-label="Файл конспекта"
         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
       />
-      <Input
+      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
         type="url"
         aria-label="Ссылка на материал"
         placeholder="…или ссылка на материал"
@@ -71,12 +72,12 @@ function NotesAddForm({ subject, lessonKey, date, onDone, onCancel }) {
       />
       {error && <span className="attach-error">{error}</span>}
       <div className="attach-form-actions">
-        <Button type="submit" variant="filled" loading={busy}>
+        <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
           Добавить
-        </Button>
-        <Button onClick={onCancel}>
+        </GlassButton>
+        <GlassButton onClick={onCancel}>
           Отмена
-        </Button>
+        </GlassButton>
       </div>
     </form>
   )

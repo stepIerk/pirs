@@ -3,7 +3,7 @@
 
   /* Монохром: чистый белый холст, чёрный текст, нейтральный серый второй.
      Цветного акцента нет — «акцент» это чёрный: им заливаются только
-     главные кнопки Glisse (--lg-fill) и активные состояния (TabBar, дни).
+     главные tinted-кнопки Liquid Glass UI и активные состояния (таб-бары, дни).
      Серый — подложки, рамки, вторичный текст. Красный остаётся только
      функционально: ошибка / удаление / «отсутствует» в посещаемости. */
   --bg: #ffffff;
@@ -46,20 +46,6 @@
   --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.04);
   --radius: 20px;
 
-  /* ---------- Glisse (Liquid Glass) — монохром ----------
-     --lg-fill чёрный: filled-кнопки и слайдеры; в тёмной теме белый.
-     Дисперсию убрали в ноль — без цветных бликов по краям. */
-  --lg-fill: #000000;
-  /* Включённый свитч — зелёный (токен --green, тот же, что «выполнено») */
-  --lg-on: var(--green);
-  --lg-off: #d4d4d8;
-  --lg-destructive: #d92d20;
-  --lg-foreground: #000000;
-  --lg-glass: rgb(255 255 255 / 0.5);
-  --lg-glass-bend: 0.9;
-  --lg-glass-dispersion: 0;
-  --lg-blur: 16px;
-  --lg-corner-shape: squircle;
 
   /* ---------- Нижний таб-бар ---------- */
   --tab-bar-offset: 20px;
@@ -98,14 +84,6 @@ html[data-theme='dark'] {
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.35);
 
-  /* Glisse в тёмной теме (data-theme на <html> ставит ThemeContext).
-     Заливка filled-кнопок белая; их чёрный текст — в surfaces.css
-     (Glisse красит текст filled-кнопок в #fff намертво). */
-  --lg-fill: #ffffff;
-  --lg-on: var(--green);
-  --lg-off: #3a3a3c;
-  --lg-foreground: #ffffff;
-  --lg-glass: rgb(255 255 255 / 0.10);
 }
 
 * {
