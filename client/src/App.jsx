@@ -5,7 +5,7 @@ import { Button } from 'glisse'
 import HomePage from './pages/HomePage.jsx'
 import TabBar from './components/TabBar.jsx'
 import LoadingScreen from './components/LoadingScreen.jsx'
-import { fadeUp } from './utils/anim'
+import { scaleIn } from './utils/anim'
 import { useForceRepaint } from './utils/useForceRepaint'
 import { useAuth } from './context/AuthContext'
 import { GroupProvider, useGroup } from './context/GroupContext'
@@ -101,6 +101,27 @@ function Shell() {
   const inGroup = pathname.startsWith('/g/')
   const hideTabs = !inGroup || pathname.includes('/lesson/') || pathname.includes('/admin')
   useForceRepaint(pathname)
+  /* Предзагрузка чанков вкладок в простое: первый переход по таб-бару
+     иначе скачивает и парсит код страницы прямо во время полёта линзы —
+     она дёргается/замирает посередине. После прогрева переходы мгновенные,
+     данные при этом уже отдаёт кэш liveStore (подписки с keep-alive). */
+  useEffect(() => {
+    if (!inGroup) return undefined
+    const warm = () => {
+      import('./pages/HomeworkPage.jsx').catch(() => {})
+      import('./pages/MaterialsPage.jsx').catch(() => {})
+      import('./pages/NotificationsPage.jsx').catch(() => {})
+      import('./pages/ProfilePage.jsx').catch(() => {})
+      import('./pages/LessonPage.jsx').catch(() => {})
+      import('./pages/AdminPage.jsx').catch(() => {})
+    }
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 3000 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const t = setTimeout(warm, 1000)
+    return () => clearTimeout(t)
+  }, [inGroup])
   const [returnTick, setReturnTick] = useState(0)
   const hiddenAtRef = useRef(0)
   useEffect(() => {
@@ -123,7 +144,7 @@ function Shell() {
         data-glisse-backdrop=""
         className="page-transition"
         key={`${pathname}:${returnTick}`}
-        variants={fadeUp}
+        variants={scaleIn}
         initial="hidden"
         animate="show"
       >

@@ -39,6 +39,23 @@ export const itemVariants = {
   exit: { y: -12, transition: { duration: 0.16 } },
 }
 
+/* Короткое появление дневника и перехода страниц: только небольшое
+   увеличение 0.97 → 1 за 0.16с, без пружины и без сдвига по Y.
+   Пружинный каскад (itemVariants/fadeUp) тормозил свайп дней
+   в карусели и переключение вкладок — здесь движение почти мгновенное.
+   Без opacity по той же причине, что у itemVariants выше. */
+export const scaleIn = {
+  hidden: { scale: 0.97 },
+  show: { scale: 1, transition: { duration: 0.16, ease: 'easeOut' } },
+  exit: { scale: 0.985, transition: { duration: 0.1, ease: 'easeIn' } },
+}
+
+/* Контейнер дневного списка под scaleIn: каскад почти без задержки */
+export const quickListVariants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.02, delayChildren: 0 } },
+}
+
 /* Секция/страница: короткое появление (только transform, см. выше) */
 export const fadeUp = {
   hidden: { y: 14 },

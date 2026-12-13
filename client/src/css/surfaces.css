@@ -54,15 +54,22 @@
 .tab-bar-wrap .lg-tab-bar[data-icons] {
   --lg-tab-width: 72px;
   --lg-tab-width: calc((100cqw - 8px) / 5);
+  /* Активная вкладка — основным цветом текста, неактивные — muted:
+     Glisse красит выбранную через --lg-tab-selected, остальные
+     .lg-tab тем же foreground, что и кнопки, поэтому глушим здесь точечно. */
+  --lg-tab-selected: var(--text);
 }
+.tab-bar-wrap .lg-tab-bar[data-icons] .lg-tab {
+  color: var(--muted);
+}
+/* Админ-таб-бар — тот же Glisse TabBar, что в расписании, но вкладок 4:
+   ширина слота = (ширина бара − 2×4px inset) / 4 (см. --lg-tab-width выше) */
 .tab-bar-wrap.admin-tab-wrap {
-  width: min(520px, calc(100% - 24px));
+  width: min(430px, calc(100% - 24px));
 }
-.tab-bar-wrap.admin-tab-wrap .lg-segmented {
-  width: 100%;
-  /* Сегмент у Glisse без inset (0px): слот = ширина бара / 4 сегмента */
-  --lg-tab-width: 84px;
-  --lg-tab-width: calc(100cqw / 4);
+.tab-bar-wrap.admin-tab-wrap .lg-tab-bar[data-icons] {
+  --lg-tab-width: 72px;
+  --lg-tab-width: calc((100cqw - 8px) / 4);
 }
 
 /* Filled-кнопка Glisse жёстко красит текст в белый (#fff в её CSS,

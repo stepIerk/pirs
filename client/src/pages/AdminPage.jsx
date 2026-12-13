@@ -238,7 +238,7 @@ function MetaForm({ template, group, saving, onSave }) {
   })
 
   return (
-    <div className="admin-form admin-form-row">
+    <div className="admin-form meta-form">
       <label className="field">
         <span>Группа</span>
         <Input aria-label="Группа" value={meta.groupName} onValueChange={(v) => setMeta({ ...meta, groupName: v })} />
@@ -279,7 +279,7 @@ function MetaForm({ template, group, saving, onSave }) {
           <Input aria-label="Факультет" value={meta.faculty} onValueChange={(v) => setMeta({ ...meta, faculty: v })} />
         </label>
       )}
-      <Button variant="filled" loading={saving} onClick={() => onSave(meta)}>
+      <Button variant="filled" loading={saving} style={{ alignSelf: 'flex-start' }} onClick={() => onSave(meta)}>
         Сохранить
       </Button>
     </div>
@@ -479,7 +479,7 @@ export default function AdminPage() {
   }
   if (!user) return <LoadingScreen label="Требуется вход" />
   if (!isAdmin) {
-    return <div className="wrap"><NotAdmin user={user} isLeader={isLeader} role={role} /></div>
+    return <div className="wrap admin-wrap"><NotAdmin user={user} isLeader={isLeader} role={role} /></div>
   }
-  return <div className="wrap"><AdminPanel /></div>
+  return <div className="wrap admin-wrap"><AdminPanel /></div>
 }

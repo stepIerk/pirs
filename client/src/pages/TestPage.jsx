@@ -5,7 +5,7 @@ import {
   Bell, BookOpenText, CalendarDays, ClipboardList, DoorOpen, FileText,
   Link2, Moon, NotebookPen, Sun, User, UserRound,
 } from 'lucide-react'
-import { listVariants, itemVariants } from '../utils/anim'
+import { quickListVariants, scaleIn } from '../utils/anim'
 import { useTheme } from '../context/ThemeContext'
 import CalendarPopup from '../components/CalendarPopup.jsx'
 import {
@@ -128,7 +128,7 @@ function MockLesson({ lesson, status, progress }) {
   const kind = lesson.kind ?? 'other'
   if (lesson.empty) {
     return (
-      <motion.article className={`lesson ${kind}`} variants={itemVariants}>
+      <motion.article className={`lesson ${kind}`} variants={scaleIn}>
         <div className="time">
           <div className="time-main">{lesson.start}–{lesson.end}</div>
           <div className="time-num">{lesson.pair}</div>
@@ -145,7 +145,7 @@ function MockLesson({ lesson, status, progress }) {
         status === 'now' ? 'active' : '',
         status === 'past' ? 'past' : '',
       ].filter(Boolean).join(' ')}
-      variants={itemVariants}
+      variants={scaleIn}
     >
       <div className="time">
         <div className="time-main">{lesson.start}–{lesson.end}</div>
@@ -342,9 +342,9 @@ export default function TestPage() {
           </div>
         </div>
 
-        <motion.div className="schedule" variants={listVariants} initial="hidden" animate="show" key={selectedDate}>
+        <motion.div className="schedule" variants={quickListVariants} initial="hidden" animate="show" key={selectedDate}>
           {lessons.length === 0 && (
-            <motion.article className="lesson" variants={itemVariants}>
+            <motion.article className="lesson" variants={scaleIn}>
               <div className="time">
                 <div className="time-main">—</div>
                 <div className="time-num">весь день</div>
@@ -364,7 +364,7 @@ export default function TestPage() {
         </motion.div>
 
         {/* Ближайшее домашнее задание: строки переключают отметку, как в приложении */}
-        <motion.section className="profile-card" variants={itemVariants} style={{ marginTop: 14 }}>
+        <motion.section className="profile-card" variants={scaleIn} style={{ marginTop: 14 }}>
           <h2><ClipboardList size={18} aria-hidden="true" /> Домашнее задание</h2>
           <div className="hw-task-list">
             {DEMO_HW.map((item) => {

@@ -1,24 +1,5 @@
-/* Плавные анимации (motion): пилюля активной вкладки, переход страниц,
-   раскрытие секций материалов, курсор свайпа, reduced-motion. */
-
-/* ВАЖНО: без overflow:hidden — пилюля активной вкладки (layoutId="tab-pill")
-   во время перелёта между вкладками выступает за границы tab-item.
-   Обрезка превратила бы плавный «переезд» по таб-бару в мгновенный прыжок. */
-.tab-item { position: relative; }
-
-.tab-item > svg,
-.tab-item > .tab-label { position: relative; z-index: 1; }
-
-.tab-pill {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  z-index: 0;
-}
-
-/* Активная вкладка: только цвет текста, фон рисует пилюля */
-.tab-item.active { background: transparent; }
+/* Плавные анимации (motion): переход страниц, раскрытие секций
+   материалов, курсор свайпа, загрузка, reduced-motion. */
 
 /* Обёртка перехода между страницами (App.jsx) */
 .page-transition { min-height: 40vh; }

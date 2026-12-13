@@ -1,20 +1,21 @@
-import { SegmentedControl } from 'glisse'
+import { TabBar } from 'glisse'
+import { CalendarDays, CalendarClock, ClipboardCheck, Users } from 'lucide-react'
 
 const TABS = [
-  { value: 'template', label: 'Шаблон' },
-  { value: 'date', label: 'Дата' },
-  { value: 'attendance', label: 'Отметки' },
-  { value: 'group', label: 'Группа' },
+  { value: 'template', label: 'Шаблон', icon: <CalendarDays /> },
+  { value: 'date', label: 'Дата', icon: <CalendarClock /> },
+  { value: 'attendance', label: 'Отметки', icon: <ClipboardCheck /> },
+  { value: 'group', label: 'Группа', icon: <Users /> },
 ]
 
 /**
- * Нижний переключатель разделов админки — Glisse SegmentedControl
- * (стеклянная пилюля с «линзой» выбора) в фиксированной обёртке таба-бара.
+ * Нижняя навигация админки — тот же Glisse TabBar, что и в расписании:
+ * иконки с подписями на стекле, выбор поднимается линзой.
  */
 function AdminTabBar({ tab, onChange }) {
   return (
     <div className="tab-bar-wrap admin-tab-wrap">
-      <SegmentedControl
+      <TabBar
         aria-label="Разделы админ-панели"
         items={TABS}
         value={tab}

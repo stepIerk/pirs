@@ -16,7 +16,7 @@ function formatTimeRange(start, end) {
  * Карточка пары. `materials` — индекс материалов дня (indexDayMaterials):
  * внутри лежат уже отобранные по дню конспекты, ссылки и ДЗ этого урока.
  */
-function LessonCard({ lesson, date, status, progress, materials = EMPTY_INDEX, animated = false }) {
+function LessonCard({ lesson, date, status, progress, materials = EMPTY_INDEX, animated = false, enterVariants = itemVariants }) {
   const navigate = useNavigate()
   const { groupId } = useGroup()
   const isEmpty = Boolean(lesson.empty)
@@ -29,7 +29,7 @@ function LessonCard({ lesson, date, status, progress, materials = EMPTY_INDEX, a
     homework: lessonHw,
   } = isEmpty ? EMPTY_MATERIALS : dayMaterialsFor(materials, key)
 
-  const articleProps = animated ? { variants: itemVariants } : {}
+  const articleProps = animated ? { variants: enterVariants } : {}
   const Article = animated ? motion.article : 'article'
 
   return (

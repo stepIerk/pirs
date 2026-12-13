@@ -153,9 +153,20 @@ html[data-theme='dark'] .auth-blob-amber {
   padding: 14px 16px; border-radius: 16px; background: var(--surface-strong);
   border: 1px solid var(--line); text-align: left; width: 100%;
 }
-.group-row-main { min-width: 0; }
-.group-row-title { font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.group-row-sub { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-row-main { flex: 1 1 auto; min-width: 0; }
+/* Название и подпись — блоки друг под другом: раньше это были инлайн-спаны,
+   и длинный вуз/факультет текли одной строкой за пределы карточки. */
+.group-row-title {
+  display: block;
+  font-weight: 700; color: var(--text);
+  overflow-wrap: anywhere;
+}
+.group-row-sub {
+  display: block;
+  color: var(--muted); font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.group-row > :last-child { flex: none; }
 
 /* Поле инвайта — Glisse Input; здесь только раскладка формы */
 .invite-form { display: flex; flex-direction: column; gap: 10px; }
@@ -171,9 +182,10 @@ html[data-theme='dark'] .auth-blob-amber {
 .notif-body { color: var(--muted); font-size: 14px; }
 .notif-meta { color: var(--note); font-size: 12px; }
 .prefs-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
   padding: 10px 0; border-bottom: 1px solid var(--line);
 }
+.prefs-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .prefs-row:last-child { border-bottom: 0; }
 .landing-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .link-box {

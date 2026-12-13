@@ -1,33 +1,45 @@
+/* Топбар всегда в одну строку: иконка, название (резиновый блок),
+   кнопка справа не сжимается и не переносится под заголовок */
 .admin-topbar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 13px;
+  flex-wrap: nowrap;
+  gap: 12px;
   margin-bottom: 16px;
+}
+
+.admin-topbar .page-head-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .admin-topbar h1 {
   margin: 0;
-  font-size: clamp(22px, 4.5vw, 30px);
+  font-size: clamp(20px, 4.5vw, 28px);
   line-height: 1.08;
   letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 
 .admin-topbar p {
   margin: 3px 0 0;
   font-size: 13px;
   color: var(--muted);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .admin-user {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
+  flex: none;
   font-size: 13px;
   color: var(--muted);
 }
+
+.admin-user .lg-button { white-space: nowrap; }
 
 .admin-card {
   padding: 18px;
@@ -58,7 +70,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 10px;
+  gap: 12px;
+}
+
+/* Метаформа группы: компактная колонка, поля друг под другом
+   в пределах 560px — без растянутых на всю карточку инпутов */
+.meta-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
 }
 
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
@@ -117,7 +138,8 @@
 .lesson-edit legend {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   font-size: 12px;
   font-weight: 700;
   color: var(--muted);
@@ -127,11 +149,19 @@
 /* Стрелки ↑/↓ и удаление пары — Glisse Button size sm в этом ряду */
 .lesson-edit-tools { display: inline-flex; gap: 4px; }
 
+/* Компактная сетка пары: 2 колонки на телефоне, 4 на десктопе —
+   поля не растягиваются на всю ширину карточки */
 .lesson-edit-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+
+@media (min-width: 640px) {
+  .lesson-edit-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.lesson-edit-grid .field-wide { grid-column: 1 / -1; }
 
 .day-editor-actions {
   display: flex;

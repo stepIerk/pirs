@@ -68,14 +68,16 @@ export function RootGate() {
     return () => { cancelled = true }
   }, [memberships])
 
-  // Автовход в последнюю группу (запоминается в GroupLayout)
+  // Сразу в группу, без экрана «Мои группы»: единственная группа — в неё,
+  // несколько — в последнюю посещённую (запоминается в GroupLayout).
+  // Экран выбора остаётся только без групп или с несколькими известными.
   useEffect(() => {
-    if (loading || !user || memberships.length !== 1) return undefined
+    if (loading || !user || !memberships.length) return undefined
     let last = null
     try { last = localStorage.getItem('lastGroupId') } catch { /* noop */ }
-    if (last && memberships.some((m) => m.groupId === last)) {
-      navigate(`/g/${last}`, { replace: true })
-    }
+    const target = memberships.find((m) => m.groupId === last)?.groupId
+      ?? (memberships.length === 1 ? memberships[0].groupId : null)
+    if (target) navigate(`/g/${target}`, { replace: true })
     return undefined
   }, [loading, user, memberships, navigate])
 

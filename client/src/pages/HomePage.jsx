@@ -5,7 +5,7 @@ import { CalendarDays } from 'lucide-react'
 import { Button } from 'glisse'
 import LessonCard from '../components/LessonCard.jsx'
 const CalendarPopup = lazy(() => import('../components/CalendarPopup.jsx'))  // Glisse Sheet тянет большой чанк — только по открытию календаря
-import { fadeUp, listVariants, springSoft, trackSettle, SWIPE_OFFSET, SWIPE_VELOCITY } from '../utils/anim'
+import { quickListVariants, scaleIn, springSoft, trackSettle, SWIPE_OFFSET, SWIPE_VELOCITY } from '../utils/anim'
 import { useDaysMaterials, useScheduleData } from '../firebase/data'
 import { EMPTY_MATERIALS, indexDayMaterials } from '../utils/materials'
 import { useForceRepaint } from '../utils/useForceRepaint'
@@ -19,7 +19,7 @@ import {
 import { readDayParam, withDayParam } from '../utils/dayParam'
 
 /**
- * Контент одного дня. Анимируется через родителя (варианты fadeUp/listVariants):
+ * Контент одного дня. Анимируется через родителя (варианты scaleIn/quickListVariants):
  * заголовок и карточки появляются каскадом. Side-панели (вчера/завтра) статичны.
  * `materials` — материалы этого дня, которые приходят из `useDaysMaterials`
  * родительской страницы (см. комментарий там про перерисовку на iOS).
@@ -47,7 +47,7 @@ function DayPane({ iso, side, intro, template, overrides, materials = EMPTY_MATE
     >
       <motion.div
         className="day-head"
-        variants={side || !intro ? undefined : fadeUp}
+        variants={side || !intro ? undefined : scaleIn}
         initial={side || !intro ? false : 'hidden'}
         animate="show"
         key={side ? `side-${iso}` : `day-${iso}`}
@@ -67,7 +67,7 @@ function DayPane({ iso, side, intro, template, overrides, materials = EMPTY_MATE
 
       <motion.div
         className="schedule"
-        variants={side || !intro ? undefined : listVariants}
+        variants={side || !intro ? undefined : quickListVariants}
         initial={side || !intro ? false : 'hidden'}
         animate="show"
         key={side ? `side-list-${iso}` : `day-list-${iso}`}
@@ -99,6 +99,7 @@ function DayPane({ iso, side, intro, template, overrides, materials = EMPTY_MATE
               progress={progress}
               materials={dayMaterials}
               animated={!side && intro}
+              enterVariants={scaleIn}
             />
           )
         })}

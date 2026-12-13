@@ -123,6 +123,7 @@
   border-radius: 14px;
   font-size: 14px;
 }
-.profile-facts dt { color: var(--muted); font-weight: 600; display: inline-flex; align-items: center; gap: 7px; }
+.profile-facts dt { color: var(--muted); font-weight: 600; display: inline-flex; align-items: center; gap: 7px; flex: none; }
 .profile-facts dt svg { opacity: 0.6; }
-.profile-facts dd { margin: 0; font-weight: 700; text-align: right; }
+/* Длинные вуз+факультет переносятся внутри строки, а не распирают карточку */
+.profile-facts dd { margin: 0; font-weight: 700; text-align: right; min-width: 0; overflow-wrap: anywhere; }
