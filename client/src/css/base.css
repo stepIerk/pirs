@@ -150,11 +150,11 @@ a {
   /* env(safe-area-inset-top): в standalone-режиме (PWA) отодвигает контент
      из-под Dynamic Island / статус-бара; в обычном браузере равен 0.
      +26px — дыхание сверху для всех страниц, кроме главной
-     (у неё сверху закреплён .day-dots ~78px, см. .wrap.page-home) */
+     (у неё сверху закреплён .day-dots — сегменты высотой 40px, см. .wrap.page-home) */
   padding: calc(env(safe-area-inset-top) + 26px) 18px 70px;
 }
 .wrap.page-home {
-  padding: calc(env(safe-area-inset-top) + 92px) 18px 70px;
+  padding: calc(env(safe-area-inset-top) + 68px) 18px 70px;
 }
 /* Админка уже общей страницы: формы не растягиваются на весь монитор */
 .wrap.admin-wrap {

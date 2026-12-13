@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { Button, TabBar } from 'glisse'
+import { Button, SegmentedControl, TabBar } from 'glisse'
 import {
   Bell, BookOpenText, CalendarDays, ClipboardList, DoorOpen, FileText,
   Link2, Moon, NotebookPen, Sun, User, UserRound,
@@ -286,36 +286,24 @@ export default function TestPage() {
     <div className="wrap page-home">
       {/* Панель дней недели — как на главной: фиксирована сверху */}
       <nav className="day-dots" aria-label="Дни недели">
-        {weekDates.map((date) => {
-          const key = weekdayKeyOf(date)
-          const active = date === selectedDate
-          return (
-            <button
-              key={date}
-              type="button"
-              className={`day-dot${active ? ' active' : ''}${isToday(date) ? ' today' : ''}`}
-              onClick={() => setSelectedDate(date)}
-              aria-label={`${WEEKDAY_TITLES[key]}, ${formatRuDate(date)}`}
-              aria-current={active ? 'date' : undefined}
-            >
-              <span className="dot-label">{DAY_LABELS[key]}</span>
-              <span className="dot-num">
-                {active && <span className="dot-pill" />}
-                <span className="dot-num-text">{fromISODate(date).getDate()}</span>
-              </span>
-            </button>
-          )
-        })}
-
-        <Button
+        <SegmentedControl
+          aria-label="Дни недели"
           size="lg"
-          className="day-dots-cal"
-          variant={calendarOpen ? 'filled' : undefined}
-          icon={<CalendarDays />}
-          onClick={() => setCalendarOpen(true)}
-          aria-label="Открыть календарь"
-          aria-haspopup="dialog"
-          aria-expanded={calendarOpen}
+          items={weekDates.map((date) => {
+            const key = weekdayKeyOf(date)
+            return {
+              value: date,
+              label: (
+                <span className="day-seg-label">
+                  <span className="day-seg-num">{fromISODate(date).getDate()}</span>
+                  <span className="day-seg-weekday">{DAY_LABELS[key]}</span>
+                  {isToday(date) && <span className="day-seg-today-dot" aria-hidden="true" />}
+                </span>
+              ),
+            }
+          })}
+          value={selectedDate}
+          onValueChange={(v) => { if (v) setSelectedDate(v) }}
         />
       </nav>
 
@@ -332,11 +320,23 @@ export default function TestPage() {
         </div>
 
         <div className="day-head">
-          <h2 className="day-title">
-            {WEEKDAY_TITLES[weekday]}
-            <span className="day-date"> · {formatRuDate(selectedDate)}</span>
-            {isSelectedToday && <span className="today-chip">сегодня</span>}
-          </h2>
+          <div className="day-head-row">
+            <h2 className="day-title">
+              {WEEKDAY_TITLES[weekday]}
+              <span className="day-date"> · {formatRuDate(selectedDate)}</span>
+              {isSelectedToday && <span className="today-chip">сегодня</span>}
+            </h2>
+            <Button
+              size="lg"
+              className="day-cal-btn"
+              variant={calendarOpen ? 'filled' : undefined}
+              icon={<CalendarDays />}
+              onClick={() => setCalendarOpen(true)}
+              aria-label="Открыть календарь"
+              aria-haspopup="dialog"
+              aria-expanded={calendarOpen}
+            />
+          </div>
           <div className="day-meta">
             {realCount > 0 ? `${realCount} ${realCount === 1 ? 'пара' : realCount < 5 ? 'пары' : 'пар'} · до ${lastEnd}` : 'выходной'}
           </div>

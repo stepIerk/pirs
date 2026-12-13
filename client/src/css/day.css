@@ -2,11 +2,24 @@
 
 .day-head {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  gap: 5px;
   margin: 6px 2px 14px;
 }
+
+/* Заголовок дня слева, календарь — в правом крае той же строки */
+.day-head-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.day-head-row .day-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.day-cal-btn { flex: none; }
 
 .day-title {
   display: flex;

@@ -2,10 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useSearchParams } from 'react-router-dom'
 import { animate, motion, useMotionValue } from 'motion/react'
 import { CalendarDays } from 'lucide-react'
-import { Button } from 'glisse'
+import { Button, SegmentedControl } from 'glisse'
 import LessonCard from '../components/LessonCard.jsx'
 const CalendarPopup = lazy(() => import('../components/CalendarPopup.jsx'))  // Glisse Sheet тянет большой чанк — только по открытию календаря
-import { quickListVariants, scaleIn, springSoft, trackSettle, SWIPE_OFFSET, SWIPE_VELOCITY } from '../utils/anim'
+import { quickListVariants, scaleIn, trackSettle, SWIPE_OFFSET, SWIPE_VELOCITY } from '../utils/anim'
 import { useDaysMaterials, useScheduleData } from '../firebase/data'
 import { EMPTY_MATERIALS, indexDayMaterials } from '../utils/materials'
 import { useForceRepaint } from '../utils/useForceRepaint'
@@ -24,7 +24,7 @@ import { readDayParam, withDayParam } from '../utils/dayParam'
  * `materials` — материалы этого дня, которые приходят из `useDaysMaterials`
  * родительской страницы (см. комментарий там про перерисовку на iOS).
  */
-function DayPane({ iso, side, intro, template, overrides, materials = EMPTY_MATERIALS, nowMinutes, today }) {
+function DayPane({ iso, side, intro, template, overrides, materials = EMPTY_MATERIALS, nowMinutes, today, calendarAction }) {
   const dayMaterials = useMemo(
     () => indexDayMaterials(materials.notes, materials.links, materials.homework),
     [materials],
@@ -52,16 +52,19 @@ function DayPane({ iso, side, intro, template, overrides, materials = EMPTY_MATE
         animate="show"
         key={side ? `side-${iso}` : `day-${iso}`}
       >
-        <h2 className="day-title">
-          {day.title}
-          <span className="day-date"> · {formatRuDate(iso)}</span>
-          {isToday(iso) && <span className="today-chip">сегодня</span>}
-          {day.isOverride && (
-            <span className="override-chip" title="Расписание на эту дату изменено админом">
-              изменено
-            </span>
-          )}
-        </h2>
+        <div className="day-head-row">
+          <h2 className="day-title">
+            {day.title}
+            <span className="day-date"> · {formatRuDate(iso)}</span>
+            {isToday(iso) && <span className="today-chip">сегодня</span>}
+            {day.isOverride && (
+              <span className="override-chip" title="Расписание на эту дату изменено админом">
+                изменено
+              </span>
+            )}
+          </h2>
+          {calendarAction}
+        </div>
         <div className="day-meta">{dayMeta(day)}</div>
       </motion.div>
 
@@ -349,11 +352,6 @@ function HomePage() {
     setSelectedDate(iso)
   }, [goPage, setDotDate, stopSettle])
 
-  // Активная точка недели: motion-пилюля перелетает между датами (layoutId)
-  const dotPill = (date) => (date === dotDate
-    ? <motion.span className="dot-pill" layoutId="day-dot-pill" transition={springSoft} />
-    : null)
-
   // Клик после свайпа не должен открывать урок: ловим на capture-фазе,
   // но только в коротком окне (~350мс) после конца жеста
   const onClickCapture = useCallback((e) => {
@@ -366,37 +364,27 @@ function HomePage() {
   return (
     <div className="wrap page-home">
 
+      {/* Выбор дня недели — Glisse SegmentedControl: число крупно,
+          день недели мельче под ним, сегодня отмечено точкой */}
       <nav className="day-dots" aria-label="Дни недели">
-        {weekDates.map((date) => {
-          const key = weekdayKeyOf(date)
-          return (
-            <button
-              key={date}
-              type="button"
-              className={`day-dot${date === dotDate ? ' active' : ''}${isToday(date) ? ' today' : ''}`}
-              onClick={() => pickDate(date)}
-              aria-label={`${DAY_LABELS[key]}, ${formatRuDate(date)}`}
-              aria-current={date === dotDate ? 'date' : undefined}
-            >
-              <span className="dot-label">{DAY_LABELS[key]}</span>
-              <span className="dot-num">
-                {dotPill(date)}
-                <span className="dot-num-text">{fromISODate(date).getDate()}</span>
-              </span>
-            </button>
-          )
-        })}
-
-        {/* Выбор дальней даты без листания: открывает стеклянный календарь */}
-        <Button
+        <SegmentedControl
+          aria-label="Дни недели"
           size="lg"
-          className="day-dots-cal"
-          variant={calendarOpen ? 'filled' : undefined}
-          icon={<CalendarDays />}
-          onClick={() => setCalendarOpen(true)}
-          aria-label="Открыть календарь"
-          aria-haspopup="dialog"
-          aria-expanded={calendarOpen}
+          items={weekDates.map((date) => {
+            const key = weekdayKeyOf(date)
+            return {
+              value: date,
+              label: (
+                <span className="day-seg-label">
+                  <span className="day-seg-num">{fromISODate(date).getDate()}</span>
+                  <span className="day-seg-weekday">{DAY_LABELS[key]}</span>
+                  {isToday(date) && <span className="day-seg-today-dot" aria-hidden="true" />}
+                </span>
+              ),
+            }
+          })}
+          value={dotDate}
+          onValueChange={(v) => { if (v) pickDate(v) }}
         />
       </nav>
 
@@ -438,6 +426,18 @@ function HomePage() {
               materials={materialsByDate[selectedDate]}
               nowMinutes={nowMinutes}
               today={today}
+              calendarAction={(
+                <Button
+                  size="lg"
+                  className="day-cal-btn"
+                  variant={calendarOpen ? 'filled' : undefined}
+                  icon={<CalendarDays />}
+                  onClick={() => setCalendarOpen(true)}
+                  aria-label="Открыть календарь"
+                  aria-haspopup="dialog"
+                  aria-expanded={calendarOpen}
+                />
+              )}
             />
             <DayPane
               key={nextDate}

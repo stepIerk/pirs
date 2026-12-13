@@ -1,9 +1,13 @@
-/* ---------- Кружки дней недели ---------- */
+/* ---------- Верхний выбор дня недели: Glisse SegmentedControl ---------- */
+/* Фиксированная панель сверху (как нижний таб-бар, только сверху):
+   сам выбор — сегменты Glisse, подпись сегмента — число крупно,
+   день недели мельче под ним. Сегодня отмечено точкой под подписью.
+   Ширина сегмента обязана равняться ширине слота бара (см. surfaces.css
+   про --lg-tab-width): контейнер даёт cqw, сегмент = ширина / 7. */
 
 .day-dots {
-  /* Фиксируем сверху; env(safe-area-inset-top) опускает панель ниже
-     Dynamic Island / статус-бара в standalone-режиме (PWA).
-     Панель плоская: непрозрачная заливка + рамка, без стекла и blur. */
+  /* env(safe-area-inset-top) опускает панель ниже Dynamic Island /
+     статус-бара в standalone-режиме (PWA) */
   position: fixed;
   top: calc(env(safe-area-inset-top) + 12px);
   left: 12px;
@@ -11,85 +15,47 @@
   max-width: 1014px; /* = 1050 (wrap) - 2*18 */
   margin: 0 auto;
   z-index: 30;
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 11px;
-  background: var(--surface-strong);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  box-shadow: var(--shadow-soft);
+  container-type: inline-size;
 }
 
-.day-dot {
-  flex: 1;
-  min-width: 0;
+.day-dots .lg-segmented {
+  width: 100%;
+  --lg-tab-width: 84px;
+  --lg-tab-width: calc(100cqw / 7);
+}
+
+.day-seg-label {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
+  line-height: 1.12;
+  padding-bottom: 3px;
+}
+
+.day-seg-num {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-seg-weekday {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
-.dot-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  line-height: 1;
-  transition: color 0.18s ease;
-}
-
-.dot-num {
-  position: relative;
-  width: 37px;
-  height: 37px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--surface-strong);
-  color: var(--text);
-  font-size: 14.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  transition: 0.18s ease;
-}
-
-.day-dot:hover .dot-num { transform: translateY(-1px); }
-.day-dot:active .dot-num { transform: scale(0.92); }
-
-/* Сегодня (не выбран): тонкое чёрное кольцо и серая заливка */
-.day-dot.today .dot-num {
-  border-color: var(--accent);
-  color: var(--text);
-  background: var(--surface-soft);
-}
-
-.day-dot.active .dot-label { color: var(--text); }
-
-.day-dot.active .dot-num {
-  border-color: transparent;
-  color: var(--on-accent);
-  /* Фон рисует motion-пилюля (.dot-pill, layoutId) */
-  background: transparent;
-  box-shadow: none;
-}
-
-.day-dot.active.today .dot-num {
-  color: var(--on-accent);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface-strong);
-}
-
-/* Motion-пилюля активной даты: плоский акцент перелетает между датами */
-.dot-pill {
+/* Сегодня (не выбрано): точка под подписью, цвет — как у подписи сегмента */
+.day-seg-today-dot {
   position: absolute;
-  inset: 0;
+  bottom: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: var(--accent);
+  background: currentColor;
 }
-
-.dot-num-text { position: relative; z-index: 1; }
