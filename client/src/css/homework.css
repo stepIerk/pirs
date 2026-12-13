@@ -1,4 +1,6 @@
 /* ---------- Страница «Дз» ---------- */
+/* Плоские карточки дней с рамкой; «выполнено» — чёрный чек
+   (в тёмной теме — белый), без цветного акцента. */
 
 .page-homework {
   display: flex;
@@ -6,7 +8,6 @@
   gap: 14px;
 }
 
-/* Карточка дня: стеклянная поверхность, как карточки расписания */
 .hw-day {
   display: flex;
   flex-direction: column;
@@ -14,13 +15,10 @@
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
 }
 
-/* Сегодняшний день — с акцентной рамкой */
-.hw-day.today { border-color: rgba(109, 93, 252, 0.35); }
+/* Сегодняшний день — рамка чуть темнее */
+.hw-day.today { border-color: rgba(var(--accent-rgb), 0.4); }
 
 .hw-day-head {
   display: flex;
@@ -36,8 +34,8 @@
   height: 34px;
   flex: none;
   border-radius: 12px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--type-bg);
+  color: var(--type-on);
   font-size: 12px;
   font-weight: 800;
 }
@@ -55,7 +53,7 @@
 .hw-day-date {
   margin: 0;
   flex: none;
-    font-size: 16px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -122,7 +120,7 @@
   gap: 6px;
 }
 
-/* Строка задания: вся тапабельная цель, чек слева, текст, бейдж «выполнено» */
+/* Строка задания: вся тапабельная цель, чек слева, текст */
 .hw-task {
   display: flex;
   align-items: flex-start;
@@ -141,7 +139,7 @@
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.hw-task:active { background: var(--accent-soft); }
+.hw-task:active { background: var(--surface-soft); }
 
 .hw-task-check {
   display: grid;
@@ -159,10 +157,9 @@
 
 .hw-task-check svg { width: 12px; height: 12px; }
 
-/* Выполнено: зачёркивание, зелёный чек, приглушённый текст */
+/* Выполнено: зачёркивание, зелёный чек на мягкой зелёной подложке */
 .hw-task.done {
   background: var(--green-soft);
-  border-color: var(--green-line);
 }
 
 .hw-task.done .task-text {
@@ -174,19 +171,7 @@
 .hw-task.done .hw-task-check {
   background: var(--green);
   border-color: var(--green);
-  color: #fff;
-}
-
-.hw-task-badge {
-  flex: none;
-  margin-top: 1px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--green-soft);
-  border: 1px solid var(--green-line);
-  color: var(--green-on);
-  font-size: 10.5px;
-  font-weight: 700;
+  color: #ffffff;
 }
 
 .hw-empty {

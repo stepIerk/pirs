@@ -1,4 +1,8 @@
 /* ---------- Lesson card ---------- */
+/* Плоская карточка: тонкая рамка, слева полоса цвета типа занятия.
+   Цвет приглушённый и только смысловой: лекция — индиго, семинар/
+   практика — бирюзово-зелёный, консультация — янтарь. Фон карточки
+   подкрашен тем же оттенком на ~5% — едва заметно, но живо. */
 
 .lesson {
   display: grid;
@@ -7,54 +11,41 @@
   align-items: stretch;
   position: relative;
 
-  /* Цветовая схема типа занятия (по умолчанию — нейтральная, для «окон») */
-  --stripe: var(--muted);
-  --stripe-soft: rgba(154, 163, 178, 0.42);
+  --stripe: var(--note);
+  --stripe-soft: var(--type-bg);
   --card-tint: var(--surface);
   --time-tint: var(--surface-soft);
 }
 
-/* Лекция — фиолетовая (единственный цветной тип) */
+/* Лекция — индиго */
 .lesson.lecture {
-  --stripe: var(--accent);
-  --stripe-soft: rgba(124, 58, 237, 0.45);
-  --card-tint: rgba(124, 58, 237, 0.055);
-  --time-tint: var(--accent-soft);
+  --stripe: var(--blue);
+  --stripe-soft: var(--blue-soft);
+  --card-tint: color-mix(in srgb, var(--blue) 5%, var(--surface));
+  --time-tint: color-mix(in srgb, var(--blue) 9%, var(--surface));
 }
 
-/* Семинар / практика — чёрная полоса (в тёмной теме — белая через --text) */
+/* Семинар / практика — бирюзово-зелёный */
 .lesson.practice {
-  --stripe: var(--text);
-  --stripe-soft: rgba(128, 128, 128, 0.45);
-  --card-tint: var(--surface);
-  --time-tint: var(--surface-soft);
+  --stripe: var(--green);
+  --stripe-soft: var(--green-soft);
+  --card-tint: color-mix(in srgb, var(--green) 4%, var(--surface));
+  --time-tint: color-mix(in srgb, var(--green) 8%, var(--surface));
 }
 
-/* Консультация — серая полоса */
+/* Консультация — янтарь */
 .lesson.consult {
-  --stripe: var(--muted);
-  --stripe-soft: rgba(128, 128, 128, 0.35);
-  --card-tint: var(--surface);
-  --time-tint: var(--surface-soft);
-}
-
-/* Тёмная тема: цвет остаётся только у лекций (фиолетовый);
-   семинары — белая полоса через --text, консультации — серая */
-html[data-theme='dark'] .lesson.lecture,
-html[data-theme='dark'] .lesson.practice,
-html[data-theme='dark'] .lesson.consult {
-  --card-tint: var(--surface);
-  --time-tint: var(--surface-soft);
+  --stripe: var(--amber);
+  --stripe-soft: var(--amber-soft);
+  --card-tint: color-mix(in srgb, var(--amber) 5%, var(--surface));
+  --time-tint: color-mix(in srgb, var(--amber) 9%, var(--surface));
 }
 
 .time {
   padding: 17px 12px;
   border-radius: 18px;
   background: var(--time-tint);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
   border: 1px solid var(--line);
-  /* box-shadow: var(--shadow-soft); */
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -81,11 +72,7 @@ html[data-theme='dark'] .lesson.consult {
   background: var(--card-tint);
   border: 1px solid var(--line);
   border-radius: 20px;
-  /* box-shadow: var(--shadow-soft); */
   min-width: 0;
-  backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
@@ -99,13 +86,13 @@ html[data-theme='dark'] .lesson.consult {
   min-height: 74px;
 }
 
-/* Цветная полоса типа занятия слева на карточке */
+/* Полоса типа занятия слева на карточке — приглушённый цвет типа */
 .card:not(.empty)::before {
   content: '';
   position: absolute;
   left: -1px;
-  top: 14px;
-  bottom: 14px;
+  top: 18px;
+  bottom: 18px;
   width: 4px;
   border-radius: 0 4px 4px 0;
   background: var(--stripe);
@@ -117,24 +104,18 @@ html[data-theme='dark'] .lesson.consult {
   opacity: 0.55;
 }
 
+/* Идущая сейчас пара: карточка выделена рамкой цвета её типа */
 .lesson.active .card {
-  border-color: var(--stripe-soft);
-  box-shadow: 0 14px 34px rgba(28, 35, 60, 0.12);
-}
-
-/* Тёмная тема: тень активной пары — на чёрной основе, иначе на тёмном
-   фоне светлая тень не читается */
-html[data-theme='dark'] .lesson.active .card {
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-color: color-mix(in srgb, var(--stripe) 45%, transparent);
+  box-shadow: var(--shadow-soft);
 }
 
 .lesson.active .card::before {
   opacity: 1;
-  box-shadow: 0 0 12px var(--stripe-soft);
 }
 
 .lesson.active .time {
-  border-color: var(--stripe-soft);
+  border-color: color-mix(in srgb, var(--stripe) 40%, transparent);
 }
 
 .topline {
@@ -145,6 +126,7 @@ html[data-theme='dark'] .lesson.active .card {
   margin-bottom: 8px;
 }
 
+/* Бейдж типа: мягкая заливка оттенком типа, текст — его тёмная версия */
 .type {
   display: inline-flex;
   align-items: center;
@@ -159,26 +141,25 @@ html[data-theme='dark'] .lesson.active .card {
 }
 
 .type.lecture {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--blue-soft);
+  color: var(--blue-on);
 }
 
 .type.practice {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--green-soft);
+  color: var(--green-on);
 }
 
 .type.consult {
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--muted);
+  background: var(--amber-soft);
+  color: var(--amber-on);
 }
 
 .active-badge {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--accent);
+  color: var(--stripe);
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
@@ -189,26 +170,26 @@ html[data-theme='dark'] .lesson.active .card {
 .pulse {
   width: 7px;
   height: 7px;
-  background: var(--accent);
+  background: var(--stripe);
   border-radius: 50%;
-  box-shadow: 0 0 0 5px var(--green-soft);
+  box-shadow: 0 0 0 5px var(--stripe-soft);
   animation: pulse 2s ease-out infinite;
 }
 
 @keyframes pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--stripe) 35%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 8px rgba(124, 58, 237, 0);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--stripe) 0%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--stripe) 0%, transparent);
   }
 }
 
 .next-badge {
-  color: var(--accent);
+  color: var(--stripe);
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
@@ -265,7 +246,9 @@ html[data-theme='dark'] .lesson.active .card {
 
 /* ---------- Раскрытие карточки урока ---------- */
 
-/* «Шапка» карточки — кнопка: клик раскрывает/сворачивает урок */
+/* «Шапка» карточки — кнопка: клик открывает страницу урока.
+   Это не визуальная кнопка, а вся карточка целиком (Glisse-кнопкой
+   такую цель не сделать), поэтому остаётся обычный <button> без стилей. */
 .card-head {
   display: block;
   width: 100%;
@@ -280,12 +263,12 @@ html[data-theme='dark'] .lesson.active .card {
 }
 
 .card-head:focus-visible {
-  outline: 2px solid var(--accent-soft);
+  outline: 2px solid color-mix(in srgb, var(--stripe) 50%, transparent);
   outline-offset: 4px;
   border-radius: 12px;
 }
 
-/* Счётчики материалов на свёрнутой карточке */
+/* Счётчики материалов на карточке */
 .attach-summary {
   display: flex;
   align-items: center;
@@ -306,14 +289,14 @@ html[data-theme='dark'] .lesson.active .card {
   gap: 5px;
   padding: 5px 9px;
   border-radius: 9px;
-  background: rgba(109, 93, 252, 0.1);
-  color: var(--accent);
+  background: var(--surface-soft);
+  color: var(--muted);
   font-size: 11.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-/* Конспекты — янтарные, ссылки — синие, ДЗ — зелёные */
+/* Счётчики по смыслу: конспекты — янтарь, ссылки — индиго, ДЗ — зелёный */
 .attach-count.notes {
   background: var(--amber-soft);
   color: var(--amber-on);
@@ -329,9 +312,7 @@ html[data-theme='dark'] .lesson.active .card {
   color: var(--green-on);
 }
 
-/* Домашка текстом прямо в карточке расписания —
-   в цвете типа занятия (--stripe задаётся у .lesson: фиолетовый лекций,
-   синий семинаров, янтарный консультаций) */
+/* Домашка текстом прямо в карточке расписания */
 .hw-preview {
   margin-top: 20px;
   display: flex;
@@ -354,8 +335,8 @@ html[data-theme='dark'] .lesson.active .card {
 .hw-preview-more {
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--stripe);
-  color: #fff;
+  background: var(--stripe-soft);
+  color: var(--text);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0;
@@ -372,26 +353,3 @@ html[data-theme='dark'] .lesson.active .card {
   overflow: hidden;
   padding-left: 4px;
 }
-
-
-
-/* Стрелка-переход на страницу предмета */
-.card-go {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
-  flex: none;
-  color: var(--muted);
-}
-
-.card-go svg {
-  color: var(--accent);
-  transition: transform 0.18s ease;
-}
-
-.card-head:hover .card-go svg {
-  transform: translate(1px, -1px);
-}
-
-.card-head:active .card-go svg { transform: translate(2px, -2px); }
-

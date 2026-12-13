@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'
-import { GraduationCap, Plus, Search, ShieldCheck, Users } from 'lucide-react'
+import { Plus, ShieldCheck } from 'lucide-react'
+import { Button, Checkbox, Combobox, Glass, Input, Select } from 'glisse'
 import { useAuth } from '../context/AuthContext'
 import { signInUser, signUpUser, resetPassword, sendVerificationEmail } from '../firebase/auth'
 import { db } from '../firebase/config'
@@ -11,8 +12,13 @@ import {
 import { LEGACY_GROUP_SLUG } from '../firebase/groups'
 import universitiesData from '../data/universities.json'
 import { facultiesForUniversity } from '../utils/faculties'
+import LoadingScreen from '../components/LoadingScreen.jsx'
 
 const UNIVERSITIES = universitiesData.universities ?? []
+
+/* Иконка приложения (π на чёрном) из public/ — логотип лендинга
+   и размытый водяной знак на фоне входа/регистрации */
+const APP_ICON = `${import.meta.env.BASE_URL}apple-touch-icon.png`
 
 const authErrorText = (err) => {
   switch (err?.code) {
@@ -73,7 +79,7 @@ export function RootGate() {
     return undefined
   }, [loading, user, memberships, navigate])
 
-  if (loading) return <div className="wrap"><div className="admin-card muted">Загрузка…</div></div>
+  if (loading) return <LoadingScreen />
 
   if (!firebaseReady) {
     return (
@@ -88,118 +94,110 @@ export function RootGate() {
 
   if (!user) {
     return (
-      <div className="wrap">
-        <header className="page-head">
-          <span className="page-head-icon" aria-hidden="true"><GraduationCap /></span>
-          <div className="page-head-text">
-            <h1>Расписание группы</h1>
-            <p>Пары, домашнее задание, конспекты и посещаемость — своя группа, свои материалы.</p>
-          </div>
-        </header>
-        <section className="profile-card">
-          <h2>Начните с регистрации</h2>
-          <p className="muted">
-            Зарегистрируйтесь с именем и фамилией, затем создайте свою группу
-            (вуз, курс и название) или вступите по ссылке-приглашению от одногруппника.
-          </p>
-          <div className="landing-actions">
-            <Link className="btn btn-primary" to="/register">Регистрация</Link>
-            <Link className="btn btn-ghost" to="/login">Войти</Link>
-            <Link className="btn btn-ghost" to="/test">Тест интерфейса</Link>
-          </div>
-        </section>
-        <section className="profile-card">
-          <h2>Есть ссылка-приглашение?</h2>
-          <InviteInput value={inviteText} onChange={setInviteText} error={inviteError} onGo={() => {
-            const parsed = parseInviteInput(inviteText)
-            if (!parsed) { setInviteError('Не похоже на ссылку-приглашение. Вставьте ссылку целиком.'); return }
-            try { sessionStorage.setItem('pendingReturn', `/join/${parsed.groupId}/${parsed.token}`) } catch { /* noop */ }
-            navigate('/register')
-          }} />
-        </section>
+      <div className="auth-page landing-page">
+        <AuthBg />
+        <main className="landing">
+          <img className="landing-logo" src={APP_ICON} alt="" />
+          <h1>Расписание групп</h1>
+          <Glass className="landing-card" style={{ borderRadius: 36 }}>
+            <div className="landing-actions-col">
+              <Button variant="filled" style={{ width: '100%' }} onClick={() => navigate('/register')}>Регистрация</Button>
+              <Button style={{ width: '100%' }} onClick={() => navigate('/login')}>Войти</Button>
+              <Button style={{ width: '100%' }} onClick={() => navigate('/test')}>Тест интерфейса</Button>
+            </div>
+            <section className="landing-invite">
+              <h2>Есть ссылка-приглашение?</h2>
+              <InviteInput value={inviteText} onChange={setInviteText} error={inviteError} onGo={() => {
+                const parsed = parseInviteInput(inviteText)
+                if (!parsed) { setInviteError('Не похоже на ссылку-приглашение. Вставьте ссылку целиком.'); return }
+                try { sessionStorage.setItem('pendingReturn', `/join/${parsed.groupId}/${parsed.token}`) } catch { /* noop */ }
+                navigate('/register')
+              }} />
+            </section>
+          </Glass>
+        </main>
       </div>
     )
   }
 
   return (
-    <div className="wrap">
-      <header className="page-head">
-        <span className="page-head-icon" aria-hidden="true"><Users /></span>
-        <div className="page-head-text">
-          <h1>{profile?.displayName ? `Здравствуйте, ${profile.firstName}` : 'Мои группы'}</h1>
-          <p>{user.email}</p>
-        </div>
-      </header>
+    <div className="auth-page">
+      <AuthBg />
+      <main className="groups-page">
+        <Glass className="groups-card" style={{ borderRadius: 36 }}>
+          <header className="groups-head">
+            <h1>{profile?.displayName ? `Здравствуйте, ${profile.firstName}` : 'Мои группы'}</h1>
+            <p className="muted">{user.email}</p>
+          </header>
 
-      {!user.emailVerified && (
-        <section className="profile-card">
-          <h2><ShieldCheck size={18} aria-hidden="true" /> Подтвердите email</h2>
-          <p className="muted">
-            Мы отправили письмо на {user.email}. Без подтверждения нельзя вступать в группы и загружать файлы.
-          </p>
-          <button type="button" className="btn btn-ghost" onClick={async () => { await sendVerificationEmail(user); setResent(true) }}>
-            {resent ? 'Письмо отправлено ещё раз' : 'Отправить письмо снова'}
-          </button>
-        </section>
-      )}
+          {!user.emailVerified && (
+            <div className="warn-note groups-warn">
+              <p>
+                <ShieldCheck size={15} aria-hidden="true" /> Подтвердите email по письму — без этого нельзя вступать в группы и загружать файлы.
+              </p>
+              <Button size="sm" onClick={async () => { await sendVerificationEmail(user); setResent(true) }}>
+                {resent ? 'Письмо отправлено ещё раз' : 'Отправить письмо снова'}
+              </Button>
+            </div>
+          )}
 
-      <section className="profile-card">
-        <h2>Мои группы</h2>
-        {memberships.length === 0 ? (
-          <p className="muted">Вы пока ни в одной группе. Создайте свою или вступите по ссылке-приглашению.</p>
-        ) : (
-          <div className="groups-list">
-            {memberships.map((m) => {
-              const meta = groupsMeta[m.groupId]
-              return (
-                <button
-                  key={m.groupId} type="button" className="group-row"
-                  onClick={() => navigate(`/g/${m.groupId}`)}
-                >
-                  <span className="group-row-main">
-                    <span className="group-row-title">{meta ? `${meta.groupName} · ${meta.universityName}` : m.groupId}</span>
-                    <span className="group-row-sub">
-                      {meta ? `${meta.courseLabel ?? ''}${meta.faculty ? ` · ${meta.faculty}` : ''} · ` : ''}{roleLabel(m.role)}
+          <h2 className="groups-section-title">Мои группы</h2>
+          {memberships.length === 0 ? (
+            <p className="muted">Групп пока нет</p>
+          ) : (
+            <div className="groups-list">
+              {memberships.map((m) => {
+                const meta = groupsMeta[m.groupId]
+                return (
+                  <button
+                    key={m.groupId} type="button" className="group-row"
+                    onClick={() => navigate(`/g/${m.groupId}`)}
+                  >
+                    <span className="group-row-main">
+                      <span className="group-row-title">{meta ? `${meta.groupName} · ${meta.universityName}` : m.groupId}</span>
+                      <span className="group-row-sub">
+                        {meta ? `${meta.courseLabel ?? ''}${meta.faculty ? ` · ${meta.faculty}` : ''} · ` : ''}{roleLabel(m.role)}
+                      </span>
                     </span>
-                  </span>
-                  <span aria-hidden="true">›</span>
-                </button>
-              )
-            })}
+                    <span aria-hidden="true">›</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <div className="groups-create">
+            <Button variant="filled" icon={<Plus />} style={{ width: '100%' }} onClick={() => navigate('/create-group')}>Создать группу</Button>
           </div>
-        )}
-        <div className="landing-actions" style={{ marginTop: 12 }}>
-          <Link className="btn btn-primary" to="/create-group"><Plus size={16} aria-hidden="true" /> Создать группу</Link>
-        </div>
-      </section>
 
-      {isLegacyAdmin && (
-        <section className="profile-card">
-          <h2>Старая группа 118</h2>
-          <p className="muted">
-            Создать группу-наследницу старой структуры (данные копируются импортом в панели группы, ничего не удаляется).
-          </p>
-          <button
-            type="button" className="btn btn-primary"
-            onClick={async () => {
-              const gid = await bootstrapLegacyGroupForUser(user, profile)
-              await refreshMemberships(user.uid)
-              navigate(`/g/${gid}`)
-            }}
-          >
-            Открыть перенесённую группу 118
-          </button>
-        </section>
-      )}
+          <section className="landing-invite">
+            <h2>Вступить по ссылке</h2>
+            <InviteInput value={inviteText} onChange={setInviteText} error={inviteError} onGo={() => {
+              const parsed = parseInviteInput(inviteText)
+              if (!parsed) { setInviteError('Не похоже на ссылку-приглашение. Вставьте ссылку целиком.'); return }
+              navigate(`/join/${parsed.groupId}/${parsed.token}`)
+            }} />
+          </section>
 
-      <section className="profile-card">
-        <h2>Вступить по ссылке</h2>
-        <InviteInput value={inviteText} onChange={setInviteText} error={inviteError} onGo={() => {
-          const parsed = parseInviteInput(inviteText)
-          if (!parsed) { setInviteError('Не похоже на ссылку-приглашение. Вставьте ссылку целиком.'); return }
-          navigate(`/join/${parsed.groupId}/${parsed.token}`)
-        }} />
-      </section>
+          {isLegacyAdmin && (
+            <section className="landing-invite">
+              <h2>Старая группа 118</h2>
+              <p className="muted" style={{ marginTop: 0 }}>
+                Создать группу-наследницу старой структуры (данные копируются импортом в панели группы, ничего не удаляется).
+              </p>
+              <Button
+                variant="filled"
+                onClick={async () => {
+                  const gid = await bootstrapLegacyGroupForUser(user, profile)
+                  await refreshMemberships(user.uid)
+                  navigate(`/g/${gid}`)
+                }}
+              >
+                Открыть перенесённую группу 118
+              </Button>
+            </section>
+          )}
+        </Glass>
+      </main>
     </div>
   )
 }
@@ -214,13 +212,44 @@ function InviteInput({ value, onChange, error, onGo }) {
       className="invite-form"
       onSubmit={(e) => { e.preventDefault(); onGo() }}
     >
-      <input
+      <Input
         type="text" placeholder="Вставьте ссылку-приглашение целиком"
-        value={value} onChange={(e) => onChange(e.target.value)}
+        aria-label="Ссылка-приглашение"
+        value={value} onValueChange={onChange}
+        style={{ maxWidth: 'none' }}
       />
       {error && <p className="form-error">{error}</p>}
-      <div><button type="submit" className="btn btn-primary">Перейти по ссылке</button></div>
+      <Button type="submit" variant="filled" style={{ width: '100%' }}>Перейти по ссылке</Button>
     </form>
+  )
+}
+
+/* Оболочка входа/регистрации: стеклянная плашка Glisse (дефолтная
+   вариантность стекла) поверх цветного фона — оттенки фона те же,
+   что кодируют типы пар в дневнике (индиго/бирюза/янтарь).
+   Фон помечен data-glisse-backdrop, чтобы стекло его преломляло. */
+/* Фон входных экранов: три цветных огня медленно дрейфуют и пульсируют
+   (CSS в groups.css). Помечен data-glisse-backdrop — стекло плашек
+   преломляет его по краю. В расписании этого фона нет. */
+function AuthBg() {
+  return (
+    <div className="auth-bg" data-glisse-backdrop="" aria-hidden="true">
+      <span className="auth-blob auth-blob-indigo" />
+      <span className="auth-blob auth-blob-teal" />
+      <span className="auth-blob auth-blob-amber" />
+    </div>
+  )
+}
+
+function AuthShell({ title, children }) {
+  return (
+    <div className="auth-page">
+      <AuthBg />
+      <Glass className="auth-card" style={{ borderRadius: 36 }}>
+        <h1>{title}</h1>
+        {children}
+      </Glass>
+    </div>
   )
 }
 
@@ -255,35 +284,32 @@ export function LoginPage() {
   }
 
   return (
-    <div className="wrap">
-      <section className="profile-card">
-        <h2>Вход</h2>
-        <form className="admin-form" onSubmit={submit}>
-          <label className="field">
-            <span>Email</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-          </label>
-          <label className="field">
-            <span>Пароль</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-          </label>
-          {error && <p className="form-error">{error}</p>}
-          {resetSent && <p className="muted">Письмо для сброса пароля отправлено.</p>}
-          <div className="profile-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Вхожу…' : 'Войти'}</button>
-            <button
-              type="button" className="btn btn-ghost" disabled={busy || !email}
-              onClick={async () => {
-                try { await resetPassword(email); setResetSent(true) } catch (err) { setError(authErrorText(err)) }
-              }}
-            >
-              Забыли пароль?
-            </button>
-          </div>
-        </form>
-        <p className="muted">Нет аккаунта? <Link to="/register">Зарегистрироваться</Link></p>
-      </section>
-    </div>
+    <AuthShell title="Вход">
+      <form className="auth-form" onSubmit={submit}>
+        <label className="auth-field">
+          <span>Email</span>
+          <Input type="email" aria-label="Email" placeholder="you@example.com" value={email} onValueChange={setEmail} required autoComplete="email" />
+        </label>
+        <label className="auth-field">
+          <span>Пароль</span>
+          <Input type="password" aria-label="Пароль" value={password} onValueChange={setPassword} required autoComplete="current-password" />
+        </label>
+        {error && <p className="form-error">{error}</p>}
+        {resetSent && <p className="muted">Письмо для сброса пароля отправлено.</p>}
+        <div className="auth-actions">
+          <Button type="submit" variant="filled" loading={busy} style={{ flex: '1 1 150px' }}>Войти</Button>
+          <Button
+            disabled={busy || !email}
+            onClick={async () => {
+              try { await resetPassword(email); setResetSent(true) } catch (err) { setError(authErrorText(err)) }
+            }}
+          >
+            Забыли пароль?
+          </Button>
+        </div>
+      </form>
+      <p className="muted auth-switch">Нет аккаунта? <Link to="/register">Зарегистрироваться</Link></p>
+    </AuthShell>
   )
 }
 
@@ -342,48 +368,41 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="wrap">
-      <section className="profile-card">
-        <h2>{needsProfile ? 'Укажите имя и фамилию' : 'Регистрация'}</h2>
-        <p className="muted">
-          Имя и фамилия обязательны: группа видит вас в списке участников и в посещаемости.
-          После регистрации подтвердите email по письму — без этого нельзя вступать в группы.
-        </p>
-        <form className="admin-form" onSubmit={submit}>
-          <label className="field">
-            <span>Имя</span>
-            <input value={firstName} onChange={(e) => setFirstName(e.target.value)} required autoComplete="given-name" />
-          </label>
-          <label className="field">
-            <span>Фамилия</span>
-            <input value={lastName} onChange={(e) => setLastName(e.target.value)} required autoComplete="family-name" />
-          </label>
-          {!needsProfile && (
-            <>
-              <label className="field">
-                <span>Email</span>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-              </label>
-              <label className="field">
-                <span>Пароль</span>
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
-              </label>
-              <label className="field">
-                <span>Пароль ещё раз</span>
-                <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} autoComplete="new-password" />
-              </label>
-            </>
-          )}
-          {error && <p className="form-error">{error}</p>}
-          <div className="profile-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? 'Создаём аккаунт…' : needsProfile ? 'Сохранить' : 'Зарегистрироваться'}
-            </button>
-          </div>
-        </form>
-        <p className="muted">Уже есть аккаунт? <Link to="/login">Войти</Link></p>
-      </section>
-    </div>
+    <AuthShell title={needsProfile ? 'Укажите имя и фамилию' : 'Регистрация'}>
+      <form className="auth-form" onSubmit={submit}>
+        <label className="auth-field">
+          <span>Имя</span>
+          <Input aria-label="Имя" value={firstName} onValueChange={setFirstName} required autoComplete="given-name" />
+        </label>
+        <label className="auth-field">
+          <span>Фамилия</span>
+          <Input aria-label="Фамилия" value={lastName} onValueChange={setLastName} required autoComplete="family-name" />
+        </label>
+        {!needsProfile && (
+          <>
+            <label className="auth-field">
+              <span>Email</span>
+              <Input type="email" aria-label="Email" placeholder="you@example.com" value={email} onValueChange={setEmail} required autoComplete="email" />
+            </label>
+            <label className="auth-field">
+              <span>Пароль</span>
+              <Input type="password" aria-label="Пароль" value={password} onValueChange={setPassword} required minLength={6} autoComplete="new-password" />
+            </label>
+            <label className="auth-field">
+              <span>Пароль ещё раз</span>
+              <Input type="password" aria-label="Пароль ещё раз" value={confirm} onValueChange={setConfirm} required minLength={6} autoComplete="new-password" />
+            </label>
+          </>
+        )}
+        {error && <p className="form-error">{error}</p>}
+        <div className="auth-actions">
+          <Button type="submit" variant="filled" loading={busy} style={{ flex: '1 1 170px' }}>
+            {needsProfile ? 'Сохранить' : 'Зарегистрироваться'}
+          </Button>
+        </div>
+      </form>
+      <p className="muted auth-switch">Уже есть аккаунт? <Link to="/login">Войти</Link></p>
+    </AuthShell>
   )
 }
 
@@ -433,48 +452,44 @@ export function JoinPage() {
   }
 
   return (
-    <div className="wrap">
-      <section className="profile-card">
-        <h2>Вступление в группу</h2>
-        {group ? (
-          <>
-            <dl className="profile-facts">
-              <div><dt>Вуз</dt><dd>{group.universityName}{group.universityCity ? ` · ${group.universityCity}` : ''}</dd></div>
-              <div><dt>Группа</dt><dd>{group.groupName}</dd></div>
-              <div><dt>Курс</dt><dd>{group.courseLabel ?? group.courseNumber}</dd></div>
-              {group.faculty && <div><dt>Факультет</dt><dd>{group.faculty}</dd></div>}
-            </dl>
-            <p className="muted">
-              Вы войдёте как <b>студент</b> от имени {profile?.displayName ?? user?.email}.
-              Расписание, ДЗ и материалы группы станут доступны сразу.
-            </p>
-          </>
-        ) : (
-          <p className="muted">Загружаем данные группы… Если группа не нашлась, ссылка могла быть изменена.</p>
-        )}
-        {!user?.emailVerified && user && (
-          <p className="form-error">Подтвердите email по письму, затем обновите страницу — без подтверждения вступление запрещено.</p>
-        )}
-        {error && <p className="form-error">{error}</p>}
-        {alreadyMember || joined ? (
-          <div className="landing-actions">
-            <button type="button" className="btn btn-primary" onClick={() => navigate(`/g/${groupId}`)}>
-              Открыть группу
-            </button>
-          </div>
-        ) : (
-          <div className="landing-actions">
-            <button
-              type="button" className="btn btn-primary" disabled={busy || !group || !user?.emailVerified}
-              onClick={join}
-            >
-              {busy ? 'Вступаем…' : 'Вступить в группу'}
-            </button>
-            <Link className="btn btn-ghost" to="/">К списку моих групп</Link>
-          </div>
-        )}
-      </section>
-    </div>
+    <AuthShell title="Вступление в группу">
+      {group ? (
+        <>
+          <dl className="profile-facts" style={{ marginTop: 16 }}>
+            <div><dt>Вуз</dt><dd>{group.universityName}{group.universityCity ? ` · ${group.universityCity}` : ''}</dd></div>
+            <div><dt>Группа</dt><dd>{group.groupName}</dd></div>
+            <div><dt>Курс</dt><dd>{group.courseLabel ?? group.courseNumber}</dd></div>
+            {group.faculty && <div><dt>Факультет</dt><dd>{group.faculty}</dd></div>}
+          </dl>
+          <p className="muted">
+            Вы войдёте как <b>студент</b> от имени {profile?.displayName ?? user?.email}.
+          </p>
+        </>
+      ) : (
+        <p className="muted">Загружаем данные группы… Если группа не нашлась, ссылка могла быть изменена.</p>
+      )}
+      {!user?.emailVerified && user && (
+        <p className="form-error">Подтвердите email по письму, затем обновите страницу — без подтверждения вступление запрещено.</p>
+      )}
+      {error && <p className="form-error">{error}</p>}
+      {alreadyMember || joined ? (
+        <div className="landing-actions" style={{ marginTop: 16 }}>
+          <Button variant="filled" onClick={() => navigate(`/g/${groupId}`)}>
+            Открыть группу
+          </Button>
+        </div>
+      ) : (
+        <div className="landing-actions" style={{ marginTop: 16 }}>
+          <Button
+            variant="filled" loading={busy} disabled={!group || !user?.emailVerified}
+            onClick={join}
+          >
+            Вступить в группу
+          </Button>
+          <Button onClick={() => navigate('/')}>К списку моих групп</Button>
+        </div>
+      )}
+    </AuthShell>
   )
 }
 
@@ -537,123 +552,123 @@ export function CreateGroupPage() {
   if (created) {
     const link = inviteLink(created.groupId, created.inviteToken)
     return (
-      <div className="wrap">
-        <section className="profile-card">
-          <h2>Группа создана</h2>
-          <p className="muted">
-            Вы — администратор группы. Отправьте эту ссылку одногруппникам: по ней они
-            зарегистрируются (имя и фамилия обязательны) и вступят студентами.
-          </p>
-          <div className="link-box">{link}</div>
-          <div className="landing-actions" style={{ marginTop: 12 }}>
-            <button
-              type="button" className="btn btn-ghost"
-              onClick={() => { navigator.clipboard?.writeText(link).catch(() => {}) }}
-            >
-              Скопировать ссылку
-            </button>
-            <button type="button" className="btn btn-primary" onClick={() => navigate(`/g/${created.groupId}`)}>
-              Открыть группу · заполнить расписание
-            </button>
-          </div>
-        </section>
-      </div>
+      <AuthShell title="Группа создана">
+        <p className="muted">
+          Вы — администратор группы. Отправьте эту ссылку одногруппникам: по ней они
+          зарегистрируются и вступят студентами.
+        </p>
+        <div className="link-box">{link}</div>
+        <div className="landing-actions" style={{ marginTop: 16 }}>
+          <Button
+            onClick={() => { navigator.clipboard?.writeText(link).catch(() => {}) }}
+          >
+            Скопировать ссылку
+          </Button>
+          <Button variant="filled" onClick={() => navigate(`/g/${created.groupId}`)}>
+            Открыть группу · заполнить расписание
+          </Button>
+        </div>
+      </AuthShell>
     )
   }
 
   return (
-    <div className="wrap">
-      <section className="profile-card">
-        <h2>Создание группы</h2>
-        <p className="muted">Вы станете администратором: сможете заполнять расписание и вести посещаемость.</p>
-        {!user?.emailVerified && user && (
-          <p className="form-error">Подтвердите email — без этого правила не разрешают создать группу.</p>
-        )}
-        <form className="admin-form" onSubmit={submit}>
-          <label className="field">
-            <span>Вуз</span>
-            {!customMode && !university && (
-              <>
-                <input
-                  type="search" value={query} placeholder="Начните вводить название или город"
-                  onChange={(e) => setQuery(e.target.value)}
-                  onFocus={() => {}}
-                  aria-label="Поиск вуза"
-                />
-                {results.length > 0 && (
-                  <div className="uni-results">
-                    {results.map((u) => (
-                      <button key={u.id} type="button" className="uni-result" onClick={() => { setUniversity(u); setQuery(''); setFacultyId('') }}>
-                        <span>{u.name}</span>
-                        <span className="uni-result-city"><Search size={12} aria-hidden="true" /> {u.city} · {u.district}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-            {!customMode && university && (
-              <span className="uni-selected">
-                <span>{university.name} · {university.city}</span>
-                <button type="button" className="btn btn-ghost" onClick={() => { setUniversity(null); setFacultyId('') }}>Изменить</button>
-              </span>
-            )}
-            {customMode && (
-              <input value={customUni} onChange={(e) => setCustomUni(e.target.value)} placeholder="Полное название вуза вручную" />
-            )}
-          </label>
-          <label className="field">
-            <span>Вуза нет в списке</span>
-            <input type="checkbox" checked={customMode} onChange={(e) => setCustomMode(e.target.checked)} />
-          </label>
-          <label className="field">
-            <span>Уровень образования</span>
-            <select value={courseLevelId} onChange={(e) => setCourseLevelId(e.target.value)}>
-              {COURSE_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span>Курс</span>
-            <select value={courseNumber} onChange={(e) => setCourseNumber(e.target.value)}>
-              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} курс</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span>Группа</span>
-            <input value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Например: 118" required />
-          </label>
-          {facultiesForUniversity(customMode ? null : university?.id).length ? (
-            <label className="field">
-              <span>Факультет (обязательно)</span>
-              <select value={facultyId} onChange={(e) => setFacultyId(e.target.value)} required>
-                <option value="">Выберите факультет</option>
-                {facultiesForUniversity(university?.id).map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}{f.short && f.short !== f.name ? ` (${f.short})` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <label className="field">
-              <span>Факультет / институт (необязательно)</span>
-              <input value={faculty} onChange={(e) => setFaculty(e.target.value)} placeholder="Например: ВМК" />
-            </label>
+    <AuthShell title="Создание группы">
+      {!user?.emailVerified && user && (
+        <p className="form-error" style={{ marginTop: 12 }}>Подтвердите email — без этого правила не разрешают создать группу.</p>
+      )}
+      <form className="auth-form" onSubmit={submit}>
+        <label className="auth-field">
+          <span>Вуз</span>
+          {/* Текст поля не контролируем: Glisse сам ставит в поле label
+              выбранного пункта. Label обязан быть просто названием вуза —
+              с суффиксом города выбор тут же сбрасывался (нет пункта
+              с таким label в отфильтрованном списке → пустой текст).
+              Очистка поля сам Combobox сообщает onValueChange(null). */}
+          {!customMode && (
+            <Combobox
+              aria-label="Вуз"
+              placeholder="Начните вводить название или город"
+              items={results.map((u) => ({ value: String(u.id), label: u.name }))}
+              filter={() => true}
+              empty={query.trim().length >= 2 ? 'Ничего не найдено' : 'Введите хотя бы 2 символа'}
+              value={university ? String(university.id) : null}
+              onInputValueChange={setQuery}
+              onValueChange={(v) => {
+                if (v == null) { setUniversity(null); setFacultyId(''); return }
+                const u = UNIVERSITIES.find((x) => String(x.id) === v)
+                if (u) { setUniversity(u); setQuery(u.name); setFacultyId('') }
+              }}
+            />
           )}
-          <label className="field">
-            <span>Список студентов для посещаемости (необязательно, по одному на строку)</span>
-            <textarea rows={5} value={rosterText} onChange={(e) => setRosterText(e.target.value)} placeholder={'Иванов Иван Иванович\nПетрова Анна Сергеевна'} />
+          {customMode && (
+            <Input aria-label="Вуз вручную" value={customUni} onValueChange={setCustomUni} placeholder="Полное название вуза вручную" />
+          )}
+        </label>
+        <label className="auth-check-row">
+          <Checkbox aria-label="Вуза нет в списке" checked={customMode} onCheckedChange={setCustomMode} />
+          Вуза нет в списке
+        </label>
+        <label className="auth-field">
+          <span>Уровень образования</span>
+          <Select
+            aria-label="Уровень образования"
+            value={courseLevelId}
+            onValueChange={setCourseLevelId}
+            items={COURSE_LEVELS.map((l) => ({ value: l.id, label: l.label }))}
+          />
+        </label>
+        <label className="auth-field">
+          <span>Курс</span>
+          <Select
+            aria-label="Курс"
+            value={String(courseNumber)}
+            onValueChange={(v) => setCourseNumber(Number(v))}
+            items={[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n} курс` }))}
+          />
+        </label>
+        <label className="auth-field">
+          <span>Группа</span>
+          <Input aria-label="Группа" value={groupName} onValueChange={setGroupName} placeholder="Например: 118" required />
+        </label>
+        {facultiesForUniversity(customMode ? null : university?.id).length ? (
+          <label className="auth-field">
+            <span>Факультет (обязательно)</span>
+            <Select
+              aria-label="Факультет"
+              value={facultyId}
+              onValueChange={setFacultyId}
+              required
+              items={[
+                { value: '', label: 'Выберите факультет' },
+                ...facultiesForUniversity(university?.id).map((f) => ({
+                  value: f.id,
+                  label: `${f.name}${f.short && f.short !== f.name ? ` (${f.short})` : ''}`,
+                })),
+              ]}
+            />
           </label>
-          {error && <p className="form-error">{error}</p>}
-          <div className="profile-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy || !user?.emailVerified}>
-              {busy ? 'Создаём…' : 'Создать группу'}
-            </button>
-            <Link className="btn btn-ghost" to="/">Отмена</Link>
-          </div>
-          {created?.groupId === LEGACY_GROUP_SLUG && <span className="muted">legacy</span>}
-        </form>
-      </section>
-    </div>
+        ) : (
+          <label className="auth-field">
+            <span>Факультет / институт (необязательно)</span>
+            <Input aria-label="Факультет" value={faculty} onValueChange={setFaculty} placeholder="Например: ВМК" />
+          </label>
+        )}
+        <label className="auth-field">
+          <span>Список студентов для посещаемости (необязательно, по одному на строку)</span>
+          <Glass className="glass-wrap" style={{ borderRadius: 20 }}>
+            <textarea rows={5} value={rosterText} onChange={(e) => setRosterText(e.target.value)} placeholder={'Иванов Иван Иванович\nПетрова Анна Сергеевна'} aria-label="Список студентов для посещаемости" />
+          </Glass>
+        </label>
+        {error && <p className="form-error">{error}</p>}
+        <div className="auth-actions">
+          <Button type="submit" variant="filled" loading={busy} disabled={!user?.emailVerified} style={{ flex: '1 1 160px' }}>
+            Создать группу
+          </Button>
+          <Button onClick={() => navigate('/')}>Отмена</Button>
+        </div>
+        {created?.groupId === LEGACY_GROUP_SLUG && <span className="muted">legacy</span>}
+      </form>
+    </AuthShell>
   )
 }

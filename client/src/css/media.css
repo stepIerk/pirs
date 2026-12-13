@@ -22,11 +22,6 @@
     font-size: 15px;
   }
 
-  .tab {
-    flex-basis: 85px;
-    padding: 12px 8px;
-  }
-
   .day-head {
     align-items: flex-start;
     flex-direction: column;
@@ -79,13 +74,9 @@
     animation: none;
   }
 
-  .tab,
   .card,
   .progress span,
-  .action-btn,
-  .action-arrow,
-  .install-chevron,
-  .card-go svg {
+  .install-chevron {
     transition: none;
   }
 }

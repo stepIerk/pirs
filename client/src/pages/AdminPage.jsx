@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
+import LoadingScreen from '../components/LoadingScreen.jsx'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
 import { signOut } from '../firebase/auth'
@@ -18,7 +19,7 @@ import DayEditor from '../components/DayEditor.jsx'
 import AttendanceTab from '../components/AttendanceTab.jsx'
 import AdminTabBar from '../components/AdminTabBar.jsx'
 import { dayMeta } from '../utils/scheduleModel'
-import { Button, Input, Select } from 'glisse'
+import { Button, Glass, Input, SegmentedControl, Select } from 'glisse'
 import { facultiesForUniversity, facultyByNameOrShort } from '../utils/faculties'
 import { useForceRepaint } from '../utils/useForceRepaint'
 import { WEEK_KEYS, DAY_LABELS, WEEKDAY_TITLES, todayISO, formatRuDate, weekdayKeyOf } from '../utils/dates'
@@ -27,6 +28,7 @@ import { WEEK_KEYS, DAY_LABELS, WEEKDAY_TITLES, todayISO, formatRuDate, weekdayK
 
 function NotAdmin({ user, isLeader, role }) {
   const { groupId } = useGroup()
+  const navigate = useNavigate()
   return (
     <div className="admin-card">
       {isLeader ? (
@@ -37,7 +39,7 @@ function NotAdmin({ user, isLeader, role }) {
             (кнопка <code>×</code>). Расписание и посещаемость меняются только администратором.
           </p>
           <div className="day-editor-actions">
-            <Link className="btn btn-primary" to={`/g/${groupId}`}>К расписанию</Link>
+            <Button variant="filled" onClick={() => navigate(`/g/${groupId}`)}>К расписанию</Button>
             <Button onClick={() => signOut()}>Выйти</Button>
           </div>
         </>
@@ -50,7 +52,7 @@ function NotAdmin({ user, isLeader, role }) {
           </p>
           <div className="day-editor-actions">
             <Button onClick={() => signOut()}>Выйти</Button>
-            <Link className="btn btn-ghost" to={`/g/${groupId}`}>К расписанию</Link>
+            <Button onClick={() => navigate(`/g/${groupId}`)}>К расписанию</Button>
           </div>
         </>
       )}
@@ -173,7 +175,9 @@ function GroupTab() {
         <p className="muted">Имена из списка показываются во вкладке «Отметки». Участники с аккаунтами добавляются сюда вручную или автоматически не привязываются.</p>
         <label className="field">
           <span>Добавить (по одному на строку)</span>
-          <textarea rows={4} value={rosterText} onChange={(e) => setRosterText(e.target.value)} placeholder={'Иванов Иван Иванович\nПетрова Анна Сергеевна'} />
+          <Glass className="glass-wrap" style={{ borderRadius: 16 }}>
+            <textarea rows={4} value={rosterText} onChange={(e) => setRosterText(e.target.value)} placeholder={'Иванов Иван Иванович\nПетрова Анна Сергеевна'} aria-label="Добавить студентов по одному на строку" />
+          </Glass>
         </label>
         <div className="day-editor-actions">
           <Button
@@ -337,15 +341,12 @@ function TemplateTab() {
       <div className="admin-card">
         <h2>Шаблон недели</h2>
         <div className="admin-tabs">
-          {WEEK_KEYS.map((k) => (
-            <button
-              key={k} type="button"
-              className={`tab${k === dayKey ? ' active' : ''}`}
-              onClick={() => setDayKey(k)}
-            >
-              <span className="short">{DAY_LABELS[k]}</span>
-            </button>
-          ))}
+          <SegmentedControl
+            aria-label="День недели"
+            items={WEEK_KEYS.map((k) => ({ value: k, label: DAY_LABELS[k] }))}
+            value={dayKey}
+            onValueChange={setDayKey}
+          />
         </div>
         <p className="muted">Шаблон применяется ко всем неделям, где нет переопределения конкретной даты.</p>
         <p className="muted">{dayMeta(day)}</p>
@@ -397,7 +398,7 @@ function DateTab() {
       <div className="admin-form admin-form-row">
         <label className="field">
           <span>Дата</span>
-          <input type="date" value={date} onChange={(e) => pickDate(e.target.value)} />
+          <Input type="date" aria-label="Дата" value={date} onValueChange={pickDate} />
         </label>
         {override && <span className="override-chip">есть переопределение</span>}
       </div>
@@ -437,6 +438,7 @@ function DateTab() {
 function AdminPanel() {
   const { user } = useAuth()
   const { groupId } = useGroup()
+  const navigate = useNavigate()
   const [tab, setTab] = useState('template')
 
   return (
@@ -448,7 +450,7 @@ function AdminPanel() {
           <p>{user.email}</p>
         </div>
         <div className="admin-user">
-          <Link className="btn btn-ghost" to={`/g/${groupId}`}>К расписанию</Link>
+          <Button onClick={() => navigate(`/g/${groupId}`)}>К расписанию</Button>
         </div>
       </div>
       {tab === 'template' && <div className="admin-composite"><TemplateTab /></div>}
@@ -473,9 +475,9 @@ export default function AdminPage() {
   useForceRepaint(groupLoading)
 
   if (loading || groupLoading || !ready) {
-    return <div className="wrap"><div className="admin-card muted">Загрузка…</div></div>
+    return <LoadingScreen />
   }
-  if (!user) return <div className="wrap"><div className="admin-card muted">Требуется вход</div></div>
+  if (!user) return <LoadingScreen label="Требуется вход" />
   if (!isAdmin) {
     return <div className="wrap"><NotAdmin user={user} isLeader={isLeader} role={role} /></div>
   }

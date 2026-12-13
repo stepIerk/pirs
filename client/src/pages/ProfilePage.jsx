@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { listVariants, itemVariants } from '../utils/anim'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
   BookOpen, CalendarDays, GraduationCap, Hash, LogOut, Moon, Settings2,
   ShieldCheck, Sun, UserRound, Users, Plus,
@@ -12,6 +12,7 @@ import { useTheme } from '../context/ThemeContext'
 import { signOut } from '../firebase/auth'
 import InstallHint from '../components/InstallHint.jsx'
 import NotificationSettings from '../components/NotificationSettings.jsx'
+import LoadingScreen from '../components/LoadingScreen.jsx'
 import { Button } from 'glisse'
 
 const roleLabel = (role) => (role === 'admin' ? 'Администратор' : role === 'leader' ? 'Староста' : 'Студент')
@@ -23,7 +24,7 @@ export default function ProfilePage() {
   const navigate = useNavigate()
   const [, setTick] = useState(0)
 
-  if (loading) return <div className="wrap"><div className="admin-card muted">Загрузка…</div></div>
+  if (loading) return <LoadingScreen />
 
   const displayName = profile?.displayName || user?.displayName || user?.email || '—'
 
@@ -62,7 +63,7 @@ export default function ProfilePage() {
           <p className="muted">
             {theme === 'dark' ? 'Тёмная тема включена' : 'Светлая тема включена'}
           </p>
-          <Button className="theme-toggle" onClick={() => { toggleTheme(); setTick((t) => t + 1) }}>
+          <Button icon={theme === 'dark' ? <Sun /> : <Moon />} onClick={() => { toggleTheme(); setTick((t) => t + 1) }}>
             {theme === 'dark' ? 'Светлая' : 'Тёмная'}
           </Button>
         </div>
@@ -93,10 +94,9 @@ export default function ProfilePage() {
         </dl>
         <div className="profile-actions" style={{ marginTop: 12 }}>
           {(isAdmin || isLeader) && (
-            <Link className="btn btn-primary" to={`/g/${groupId}/admin`}>
-              <Settings2 size={14} aria-hidden="true" />
+            <Button variant="filled" icon={<Settings2 />} onClick={() => navigate(`/g/${groupId}/admin`)}>
               Панель управления
-            </Link>
+            </Button>
           )}
           <Button icon={<LogOut />} onClick={async () => { await signOut(); navigate('/', { replace: true }) }}>
             Выйти
@@ -126,8 +126,8 @@ export default function ProfilePage() {
           </div>
         )}
         <div className="landing-actions" style={{ marginTop: 12 }}>
-          <Link className="btn btn-primary" to="/create-group"><Plus size={16} aria-hidden="true" /> Создать группу</Link>
-          <Link className="btn btn-ghost" to="/">Вступить по ссылке</Link>
+          <Button variant="filled" icon={<Plus />} onClick={() => navigate('/create-group')}>Создать группу</Button>
+          <Button onClick={() => navigate('/')}>Вступить по ссылке</Button>
         </div>
       </motion.section>
 

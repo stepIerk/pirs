@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button, Input } from 'glisse'
 import { addNote } from '../firebase/data'
 import { uploadNoteFile, MAX_NOTE_SIZE } from '../firebase/yandexStorage'
 import { useAuth } from '../context/AuthContext'
@@ -48,27 +49,34 @@ function NotesAddForm({ subject, lessonKey, date, onDone, onCancel }) {
 
   return (
     <form className="attach-form" onSubmit={submit}>
-      <input
+      <Input
         type="text"
+        aria-label="Название конспекта"
         placeholder="Название (например: конспект лекции №1)"
         value={title}
-        onChange={(e) => setTitle(e.target.value)}
+        onValueChange={setTitle}
       />
-      <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       <input
+        type="file"
+        className="attach-file"
+        aria-label="Файл конспекта"
+        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+      />
+      <Input
         type="url"
+        aria-label="Ссылка на материал"
         placeholder="…или ссылка на материал"
         value={link}
-        onChange={(e) => setLink(e.target.value)}
+        onValueChange={setLink}
       />
       {error && <span className="attach-error">{error}</span>}
       <div className="attach-form-actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Загружаю…' : 'Добавить'}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+        <Button type="submit" variant="filled" loading={busy}>
+          Добавить
+        </Button>
+        <Button onClick={onCancel}>
           Отмена
-        </button>
+        </Button>
       </div>
     </form>
   )

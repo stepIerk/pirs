@@ -1,6 +1,7 @@
 /* ---------- Заголовки второстепенных страниц ---------- */
-/* Единый вид: иконка-чип с градиентом + название + подпись.
-   Используется на страницах «Материалы», «Профиль» и в шапке админки */
+/* Единый вид: иконка-чип + название + подпись.
+   Используется на страницах «Материалы», «Профиль» и в шапке админки.
+   Чип — плоский чёрный (в тёмной — белый), без градиента и тени. */
 
 .page-head {
   display: flex;
@@ -17,9 +18,8 @@
   width: 48px;
   height: 48px;
   border-radius: 16px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #fff;
-  box-shadow: 0 9px 24px rgba(109, 93, 252, 0.32);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .page-head-icon svg { width: 22px; height: 22px; }
@@ -34,6 +34,3 @@
 }
 
 .page-head p { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
-
-
-

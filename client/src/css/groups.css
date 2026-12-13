@@ -1,5 +1,152 @@
 /* Группы: лендинг, вход/регистрация, создание и вступление, уведомления */
 
+/* ---------- Вход / регистрация: стеклянная плашка поверх фона ---------- */
+/* Фон — мягкая сетка из трёх фирменных оттенков типов пар
+   (индиго, бирюза, янтарь); плашка — Glisse Glass поверх него,
+   поэтому стеклу есть что морозить и преломлять по краю. */
+
+.auth-page {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 36px);
+}
+
+.auth-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #fdfdff, #f0f0f5);
+}
+
+html[data-theme='dark'] .auth-bg {
+  background: #000000;
+}
+
+/* Три огня фирменных оттенков пар: каждый — мягкий радиальный круг,
+   медленно дрейфует по своему маршруту и слегка пульсирует размером
+   и яркостью. Длительности разные, поэтому движение не синхронно. */
+.auth-blob {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform, opacity;
+}
+
+.auth-blob-indigo {
+  width: 560px;
+  height: 400px;
+  top: -12%;
+  left: -8%;
+  background: radial-gradient(closest-side, rgba(101, 88, 217, 0.34), transparent 72%);
+  animation: auth-drift-indigo 17s ease-in-out infinite;
+}
+
+.auth-blob-teal {
+  width: 520px;
+  height: 420px;
+  top: 2%;
+  right: -14%;
+  background: radial-gradient(closest-side, rgba(30, 138, 107, 0.30), transparent 72%);
+  animation: auth-drift-teal 21s ease-in-out infinite;
+}
+
+.auth-blob-amber {
+  width: 680px;
+  height: 500px;
+  bottom: -18%;
+  left: 22%;
+  background: radial-gradient(closest-side, rgba(181, 126, 30, 0.26), transparent 72%);
+  animation: auth-drift-amber 25s ease-in-out infinite;
+}
+
+html[data-theme='dark'] .auth-blob-indigo {
+  background: radial-gradient(closest-side, rgba(101, 88, 217, 0.5), transparent 72%);
+}
+
+html[data-theme='dark'] .auth-blob-teal {
+  background: radial-gradient(closest-side, rgba(30, 138, 107, 0.42), transparent 72%);
+}
+
+html[data-theme='dark'] .auth-blob-amber {
+  background: radial-gradient(closest-side, rgba(181, 126, 30, 0.36), transparent 72%);
+}
+
+@keyframes auth-drift-indigo {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.85; }
+  50% { transform: translate(56px, 34px) scale(1.14); opacity: 1; }
+}
+
+@keyframes auth-drift-teal {
+  0%, 100% { transform: translate(0, 0) scale(1.06); opacity: 1; }
+  50% { transform: translate(-48px, 42px) scale(0.94); opacity: 0.8; }
+}
+
+@keyframes auth-drift-amber {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.9; }
+  50% { transform: translate(-38px, -28px) scale(1.1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-blob { animation: none; }
+}
+
+.auth-card {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 100%);
+  padding: 28px 24px 26px;
+}
+
+.auth-card h1 {
+  margin: 0 0 4px;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+/* Подпись поля над Glisse Input; сами поля не трогаем (стекло Glisse) */
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.auth-field > span {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.auth-field .lg-input { max-width: none; }
+
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.auth-switch {
+  margin: 18px 0 0;
+  text-align: center;
+}
+
+.auth-switch a {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .groups-list { display: flex; flex-direction: column; gap: 10px; }
 .group-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -10,32 +157,16 @@
 .group-row-title { font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-row-sub { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Поле инвайта — Glisse Input; здесь только раскладка формы */
 .invite-form { display: flex; flex-direction: column; gap: 10px; }
-.invite-form input, .invite-form textarea, .invite-form select {
-  width: 100%; box-sizing: border-box;
-  padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
-  background: var(--surface-strong); color: var(--text); font-size: 16px;
-}
-.uni-results {
-  display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-strong);
-}
-.uni-result {
-  padding: 10px 14px; text-align: left; background: transparent; border: 0; color: var(--text);
-  display: flex; flex-direction: column; gap: 1px; cursor: pointer;
-}
-.uni-result:hover { background: var(--accent-soft); }
-.uni-result-city { color: var(--muted); font-size: 12px; }
-.uni-selected {
-  padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--text);
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-}
+/* Выпадающий список вузов — Glisse Combobox (своё стекло и меню),
+   старая плоская разметка .uni-results больше не нужна. */
 .notif-row {
   padding: 12px 14px; border-radius: 14px; background: var(--surface-strong);
   border: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px;
   text-align: left; width: 100%; color: var(--text);
 }
-.notif-row.unread { border-color: var(--accent-2); background: var(--accent-soft); }
+.notif-row.unread { border-color: rgba(var(--accent-rgb), 0.4); background: var(--surface-soft); }
 .notif-title { font-weight: 700; }
 .notif-body { color: var(--muted); font-size: 14px; }
 .notif-meta { color: var(--note); font-size: 12px; }
@@ -46,6 +177,121 @@
 .prefs-row:last-child { border-bottom: 0; }
 .landing-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .link-box {
-  padding: 12px 14px; border-radius: 12px; background: var(--accent-soft);
+  padding: 12px 14px; border-radius: 12px; background: var(--surface-soft); border: 1px solid var(--line);
   color: var(--text); word-break: break-all; font-size: 14px;
+}
+
+/* ---------- Лендинг для неавторизованных ---------- */
+/* Логотип π крупно, заголовок, одна стеклянная плашка:
+   кнопки в колонку на всю ширину, инвайт — ниже разделителя.
+   Никаких поясняющих абзацев. */
+
+.landing {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.landing-logo {
+  width: 88px;
+  height: 88px;
+  border-radius: 26px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  object-fit: cover;
+}
+
+html[data-theme='dark'] .landing-logo { filter: invert(1); }
+
+.landing h1 {
+  margin: 20px 0 20px;
+  font-size: clamp(28px, 7vw, 36px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-align: center;
+  color: var(--text);
+}
+
+.landing-card {
+  width: 100%;
+  padding: 22px;
+}
+
+.landing-actions-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.landing-invite {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.landing-invite h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Страница «Мои группы» (вошёл, группы ещё нет/есть) ---------- */
+
+.groups-page {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+}
+
+.groups-card { padding: 26px 24px 24px; }
+
+.groups-head h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.groups-head .muted { margin: 4px 0 0; word-break: break-all; }
+
+.groups-warn {
+  margin: 18px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.groups-warn p { margin: 0; display: flex; align-items: flex-start; gap: 7px; }
+.groups-warn p svg { flex: none; margin-top: 2px; }
+
+.groups-section-title {
+  margin: 24px 0 12px;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.groups-create { margin-top: 14px; }
+
+/* Поля в стеклянных формах: Glisse-контролы на всю ширину плашки */
+.auth-field .lg-input,
+.auth-field .lg-select,
+.auth-field .lg-combobox { width: 100%; max-width: none; }
+
+/* Нативный <select> внутри Glisse без ограничения тянется по самому
+   длинному пункту (у факультетов названия по 60–77 символов) и уносит
+   страницу за пределы телефона. Режем его шириной обёртки. */
+.auth-field .lg-select select { width: 100%; min-width: 0; }
+
+.auth-check-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
 }

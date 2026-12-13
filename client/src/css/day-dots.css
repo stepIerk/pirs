@@ -2,7 +2,8 @@
 
 .day-dots {
   /* Фиксируем сверху; env(safe-area-inset-top) опускает панель ниже
-     Dynamic Island / статус-бара в standalone-режиме (PWA) */
+     Dynamic Island / статус-бара в standalone-режиме (PWA).
+     Панель плоская: непрозрачная заливка + рамка, без стекла и blur. */
   position: fixed;
   top: calc(env(safe-area-inset-top) + 12px);
   left: 12px;
@@ -13,9 +14,7 @@
   display: flex;
   justify-content: space-between;
   padding: 8px 11px;
-  background: var(--glass);
-  backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  background: var(--surface-strong);
   border: 1px solid var(--line);
   border-radius: 999px;
   box-shadow: var(--shadow-soft);
@@ -62,41 +61,35 @@
 .day-dot:hover .dot-num { transform: translateY(-1px); }
 .day-dot:active .dot-num { transform: scale(0.92); }
 
+/* Сегодня (не выбран): тонкое чёрное кольцо и серая заливка */
 .day-dot.today .dot-num {
-  border-color: var(--green);
-  color: var(--green);
-  background: var(--green-soft);
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--surface-soft);
 }
 
-.day-dot.active .dot-label { color: var(--accent); }
+.day-dot.active .dot-label { color: var(--text); }
 
 .day-dot.active .dot-num {
   border-color: transparent;
-  color: #fff;
-  /* Фон рисует motion-пилюля (.dot-pill, layoutId) — градиент перелетает */
+  color: var(--on-accent);
+  /* Фон рисует motion-пилюля (.dot-pill, layoutId) */
   background: transparent;
   box-shadow: none;
 }
 
 .day-dot.active.today .dot-num {
-  color: #fff;
-  border-color: var(--green);
-  box-shadow: 0 0 0 2px #fff, 0 8px 20px rgba(22, 163, 74, 0.35);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-strong);
 }
 
-/* Тёмная тема: кольцо вокруг «сегодня» — цветом фона, а не белым */
-html[data-theme='dark'] .day-dot.active.today .dot-num {
-  box-shadow: 0 0 0 2px var(--bg), 0 8px 20px rgba(0, 0, 0, 0.5);
-}
-
-/* Motion-пилюля активной даты: градиент перелетает между датами (layoutId) */
+/* Motion-пилюля активной даты: плоский акцент перелетает между датами */
 .dot-pill {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 8px 20px rgba(109, 93, 252, 0.32);
+  background: var(--accent);
 }
 
 .dot-num-text { position: relative; z-index: 1; }
-

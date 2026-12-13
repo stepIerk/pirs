@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useSearchParams } from 'react-router-dom'
 import { animate, motion, useMotionValue } from 'motion/react'
 import { CalendarDays } from 'lucide-react'
+import { Button } from 'glisse'
 import LessonCard from '../components/LessonCard.jsx'
 const CalendarPopup = lazy(() => import('../components/CalendarPopup.jsx'))  // Glisse Sheet тянет большой чанк — только по открытию календаря
 import { fadeUp, listVariants, springSoft, trackSettle, SWIPE_OFFSET, SWIPE_VELOCITY } from '../utils/anim'
@@ -386,16 +387,16 @@ function HomePage() {
         })}
 
         {/* Выбор дальней даты без листания: открывает стеклянный календарь */}
-        <button
-          type="button"
+        <Button
+          size="lg"
           className="day-dots-cal"
+          variant={calendarOpen ? 'filled' : undefined}
+          icon={<CalendarDays />}
           onClick={() => setCalendarOpen(true)}
           aria-label="Открыть календарь"
           aria-haspopup="dialog"
           aria-expanded={calendarOpen}
-        >
-          <CalendarDays size={17} aria-hidden="true" />
-        </button>
+        />
       </nav>
 
       <main>

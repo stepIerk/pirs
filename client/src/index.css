@@ -5,10 +5,8 @@
    ------------------------------------------------------------------ */
 
 @import './css/base.css';
-@import './css/actions.css';
 @import './css/day-dots.css';
 @import './css/day-carousel.css';
-@import './css/tabs.css';
 @import './css/day.css';
 @import './css/lesson.css';
 @import './css/install.css';
@@ -16,7 +14,6 @@
 @import './css/media.css';
 @import './css/lesson-page.css';
 @import './css/homework.css';
-@import './css/buttons.css';
 @import './css/admin.css';
 @import './css/tab-bar.css';
 @import './css/page-head.css';
@@ -25,4 +22,4 @@
 @import './css/calendar.css';
 @import './css/motion.css';
 @import './css/groups.css';
-@import './css/glass.css';
+@import './css/surfaces.css';

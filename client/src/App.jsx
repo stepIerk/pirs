@@ -1,9 +1,10 @@
-import { HashRouter, Routes, Route, Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { Link } from 'react-router-dom'
+import { Button } from 'glisse'
 import HomePage from './pages/HomePage.jsx'
 import TabBar from './components/TabBar.jsx'
+import LoadingScreen from './components/LoadingScreen.jsx'
 import { fadeUp } from './utils/anim'
 import { useForceRepaint } from './utils/useForceRepaint'
 import { useAuth } from './context/AuthContext'
@@ -42,7 +43,7 @@ function GroupLayout() {
   }, [groupId])
 
   if (loading) {
-    return <div className="wrap"><div className="admin-card muted">Загрузка…</div></div>
+    return <LoadingScreen />
   }
   if (!user) {
     try { sessionStorage.setItem('pendingReturn', location.pathname) } catch { /* noop */ }
@@ -61,14 +62,15 @@ function GroupLayout() {
 
 function GroupGuard({ children }) {
   const { groupId, group, isMember, loading } = useGroup()
-  if (loading) return <div className="wrap"><div className="admin-card muted">Загрузка группы…</div></div>
+  const navigate = useNavigate()
+  if (loading) return <LoadingScreen label="Загрузка группы" />
   if (!group) {
     return (
       <div className="wrap">
         <section className="profile-card">
           <h2>Группа не найдена</h2>
           <p className="muted">Проверьте ссылку: адрес группы мог измениться.</p>
-          <Link className="btn btn-primary" to="/">К моим группам</Link>
+          <Button variant="filled" onClick={() => navigate('/')}>К моим группам</Button>
         </section>
       </div>
     )
@@ -83,8 +85,8 @@ function GroupGuard({ children }) {
             Чтобы вступить, откройте ссылку-приглашение от администратора группы целиком.
           </p>
           <div className="landing-actions">
-            <Link className="btn btn-primary" to="/">К моим группам</Link>
-            <Link className="btn btn-ghost" to="/create-group">Создать свою группу</Link>
+            <Button variant="filled" onClick={() => navigate('/')}>К моим группам</Button>
+            <Button onClick={() => navigate('/create-group')}>Создать свою группу</Button>
           </div>
           <p className="muted" style={{ marginTop: 10 }}>Адрес группы: /g/{groupId}</p>
         </section>

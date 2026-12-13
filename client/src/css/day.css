@@ -23,8 +23,19 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--green);
-  background: var(--green-soft);
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.override-chip {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  background: var(--type-bg);
   border-radius: 8px;
   padding: 5px 8px;
 }
@@ -38,4 +49,3 @@
   display: grid;
   gap: 12px;
 }
-

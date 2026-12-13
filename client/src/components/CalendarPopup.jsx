@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Sheet } from 'glisse'
+import { Button, Sheet } from 'glisse'
 import {
   addDays, fromISODate, startOfWeek, toISODate, todayISO,
   formatRuDate, formatMonthYear, weekdayKeyOf, DAY_LABELS, WEEK_KEYS,
@@ -38,23 +38,19 @@ function CalendarWindow({ selectedDate, onPick, onClose }) {
   return (
     <div className="calendar calendar-sheet-inner">
       <div className="calendar-head">
-        <button
-          type="button"
-          className="calendar-nav-btn"
+        <Button
+          size="lg"
+          icon={<ChevronLeft />}
           onClick={() => shift(-1)}
           aria-label="Предыдущий месяц"
-        >
-          <ChevronLeft size={18} aria-hidden="true" />
-        </button>
+        />
         <div className="calendar-month" aria-live="polite">{formatMonthYear(viewMonth)}</div>
-        <button
-          type="button"
-          className="calendar-nav-btn"
+        <Button
+          size="lg"
+          icon={<ChevronRight />}
           onClick={() => shift(1)}
           aria-label="Следующий месяц"
-        >
-          <ChevronRight size={18} aria-hidden="true" />
-        </button>
+        />
       </div>
 
       <div className="calendar-grid">
@@ -95,9 +91,9 @@ function CalendarWindow({ selectedDate, onPick, onClose }) {
       </div>
 
       <div className="calendar-foot">
-        <button type="button" className="calendar-today-btn" onClick={() => pick(today)}>
+        <Button variant="filled" style={{ width: '100%' }} onClick={() => pick(today)}>
           Сегодня
-        </button>
+        </Button>
       </div>
     </div>
   )

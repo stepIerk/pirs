@@ -1,32 +1,18 @@
 /* ---------- Профиль ---------- */
+/* Плоские карточки с рамкой; шапка профиля — обычная карточка,
+   а не цветной баннер. Кнопки — только Glisse. */
 
 .page-profile { display: flex; flex-direction: column; gap: 14px; }
 
 .profile-hero {
-  position: relative;
-  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 20px;
-  border-radius: 24px;
-  color: #fff;
-    background: linear-gradient(135deg, #000000 0%, var(--accent) 58%, var(--accent-2) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
-
-.profile-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(280px 140px at 90% 0%, rgba(255, 255, 255, 0.18), transparent 65%),
-    radial-gradient(220px 160px at 0% 100%, rgba(139, 124, 255, 0.4), transparent 60%);
-}
-
-.profile-hero > * { position: relative; }
 
 .profile-avatar-lg {
   flex: none;
@@ -36,9 +22,9 @@
   width: 60px;
   height: 60px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  backdrop-filter: blur(16px) saturate(1.5);
+  background: var(--type-bg);
+  color: var(--type-on);
+  border: 1px solid var(--line);
 }
 
 .profile-hero-text { min-width: 0; flex: 1; }
@@ -48,9 +34,7 @@
   padding: 18px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 22px;
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(20px) saturate(1.6);
+  border-radius: 20px;
 }
 
 .profile-card h2 {
@@ -67,8 +51,8 @@
   height: 28px;
   padding: 6px;
   border-radius: 9px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--type-bg);
+  color: var(--type-on);
 }
 
 .profile-user { display: flex; align-items: center; gap: 12px; }
@@ -81,8 +65,8 @@
   width: 48px;
   height: 48px;
   border-radius: 16px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--type-bg);
+  color: var(--type-on);
 }
 
 .profile-email { display: block; font-size: 15px; font-weight: 700; word-break: break-all; }
@@ -96,16 +80,15 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 800;
-  background: var(--accent-soft);
+  background: var(--type-bg);
   color: var(--muted);
 }
 
-.role-badge.admin { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
+.role-badge.admin { background: var(--accent); color: var(--on-accent); }
 .role-badge.leader { background: var(--type-bg); color: var(--type-on); }
 
 .profile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .profile-actions-top { margin-top: 0; }
-.profile-actions .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 14px; }
 
 /* Свёрнутый блок входа на странице профиля */
 .login-collapsed {
@@ -117,14 +100,6 @@
 
 .login-collapsed .muted { flex: 1; min-width: 180px; margin: 0; }
 
-.login-open-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 14px;
-  width: 100%;
-}
-
 /* Переключатель темы */
 .theme-row {
   display: flex;
@@ -135,13 +110,6 @@
 }
 
 .theme-row .muted { margin: 0; }
-
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 14px;
-}
 
 .profile-facts { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .profile-facts > div {
@@ -158,8 +126,3 @@
 .profile-facts dt { color: var(--muted); font-weight: 600; display: inline-flex; align-items: center; gap: 7px; }
 .profile-facts dt svg { opacity: 0.6; }
 .profile-facts dd { margin: 0; font-weight: 700; text-align: right; }
-
-/* Нижний таб-бар плавает на ФИКСИРОВАННОМ отступе: никаких env(safe-area-inset-bottom).
-   В standalone-PWA на iOS эта переменная ненулевая (домашняя полоса жеста внизу),
-   и панель начинала «уезжать» вверх. Нужное позиционирование уже задано
-   в tab-bar.css / media.css. */

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import { Button, Checkbox, Input, Select } from 'glisse'
 import { makeLesson } from '../utils/scheduleModel'
 
 const KIND_OPTIONS = [
@@ -52,65 +54,66 @@ function DayEditor({ initial, onSave, saving }) {
           <legend>
             Пара {i + 1}
             <span className="lesson-edit-tools">
-              <button type="button" title="Выше" onClick={() => move(i, -1)}>↑</button>
-              <button type="button" title="Ниже" onClick={() => move(i, 1)}>↓</button>
-              <button type="button" className="danger" title="Удалить" onClick={() => remove(i)}>×</button>
+              <Button size="sm" icon={<ArrowUp />} aria-label="Выше" onClick={() => move(i, -1)} />
+              <Button size="sm" icon={<ArrowDown />} aria-label="Ниже" onClick={() => move(i, 1)} />
+              <Button destructive size="sm" icon={<X />} aria-label="Удалить пару" onClick={() => remove(i)} />
             </span>
           </legend>
 
           <div className="lesson-edit-grid">
             <label className="field">
               <span>Начало</span>
-              <input type="time" value={lesson.start ?? ''} onChange={(e) => update(i, 'start', e.target.value)} />
+              <Input type="time" aria-label={`Начало пары ${i + 1}`} value={lesson.start ?? ''} onValueChange={(v) => update(i, 'start', v)} />
             </label>
             <label className="field">
               <span>Конец</span>
-              <input type="time" value={lesson.end ?? ''} onChange={(e) => update(i, 'end', e.target.value)} />
+              <Input type="time" aria-label={`Конец пары ${i + 1}`} value={lesson.end ?? ''} onValueChange={(v) => update(i, 'end', v)} />
             </label>
             <label className="field">
               <span>Подпись</span>
-              <input type="text" value={lesson.pair ?? ''} placeholder="3 пара" onChange={(e) => update(i, 'pair', e.target.value)} />
+              <Input type="text" aria-label={`Подпись пары ${i + 1}`} value={lesson.pair ?? ''} placeholder="3 пара" onValueChange={(v) => update(i, 'pair', v)} />
             </label>
             <label className="field field-checkbox">
               <span>Окно</span>
-              <input type="checkbox" checked={Boolean(lesson.empty)} onChange={(e) => toggleEmpty(i, e.target.checked)} />
+              <Checkbox aria-label={`Окно у пары ${i + 1}`} checked={Boolean(lesson.empty)} onCheckedChange={(c) => toggleEmpty(i, c)} />
             </label>
             {!lesson.empty && (
               <>
                 <label className="field">
                   <span>Вид</span>
-                  <select value={lesson.kind ?? 'other'} onChange={(e) => update(i, 'kind', e.target.value)}>
-                    {KIND_OPTIONS.map((k) => (
-                      <option key={k.value} value={k.value}>{k.label}</option>
-                    ))}
-                  </select>
+                  <Select
+                    aria-label={`Вид пары ${i + 1}`}
+                    value={lesson.kind ?? 'other'}
+                    onValueChange={(v) => update(i, 'kind', v)}
+                    items={KIND_OPTIONS.map((k) => ({ value: k.value, label: k.label }))}
+                  />
                 </label>
                 <label className="field">
                   <span>Тип</span>
-                  <input type="text" value={lesson.type ?? ''} placeholder="Лекция / Семинар" onChange={(e) => update(i, 'type', e.target.value)} />
+                  <Input type="text" aria-label={`Тип пары ${i + 1}`} value={lesson.type ?? ''} placeholder="Лекция / Семинар" onValueChange={(v) => update(i, 'type', v)} />
                 </label>
                 <label className="field field-wide">
                   <span>Предмет</span>
-                  <input type="text" value={lesson.subject ?? ''} onChange={(e) => update(i, 'subject', e.target.value)} />
+                  <Input type="text" aria-label={`Предмет пары ${i + 1}`} value={lesson.subject ?? ''} onValueChange={(v) => update(i, 'subject', v)} />
                 </label>
                 <label className="field field-wide">
                   <span>Преподаватель</span>
-                  <input type="text" value={lesson.teacher ?? ''} onChange={(e) => update(i, 'teacher', e.target.value)} />
+                  <Input type="text" aria-label={`Преподаватель пары ${i + 1}`} value={lesson.teacher ?? ''} onValueChange={(v) => update(i, 'teacher', v)} />
                 </label>
                 <label className="field">
                   <span>Кабинет</span>
-                  <input type="text" value={lesson.room ?? ''} onChange={(e) => update(i, 'room', e.target.value)} />
+                  <Input type="text" aria-label={`Кабинет пары ${i + 1}`} value={lesson.room ?? ''} onValueChange={(v) => update(i, 'room', v)} />
                 </label>
                 <label className="field">
                   <span>Заметка</span>
-                  <input type="text" value={lesson.note ?? ''} onChange={(e) => update(i, 'note', e.target.value)} />
+                  <Input type="text" aria-label={`Заметка пары ${i + 1}`} value={lesson.note ?? ''} onValueChange={(v) => update(i, 'note', v)} />
                 </label>
               </>
             )}
             {lesson.empty && (
               <label className="field field-wide">
                 <span>Текст окна</span>
-                <input type="text" value={lesson.empty ?? ''} onChange={(e) => update(i, 'empty', e.target.value)} />
+                <Input type="text" aria-label={`Текст окна пары ${i + 1}`} value={lesson.empty ?? ''} onValueChange={(v) => update(i, 'empty', v)} />
               </label>
             )}
           </div>
@@ -118,10 +121,10 @@ function DayEditor({ initial, onSave, saving }) {
       ))}
 
       <div className="day-editor-actions">
-        <button type="button" className="btn btn-ghost" onClick={add}>+ Добавить пару</button>
-        <button type="button" className="btn btn-primary" disabled={saving} onClick={() => onSave(lessons)}>
-          {saving ? 'Сохраняю…' : 'Сохранить'}
-        </button>
+        <Button icon={<Plus />} onClick={add}>Добавить пару</Button>
+        <Button variant="filled" loading={saving} onClick={() => onSave(lessons)}>
+          Сохранить
+        </Button>
       </div>
     </div>
   )

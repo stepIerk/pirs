@@ -20,10 +20,6 @@
 /* Активная вкладка: только цвет текста, фон рисует пилюля */
 .tab-item.active { background: transparent; }
 
-/* Таб-бар админки — без motion-пилюли (анимации в админке убраны):
-   активная вкладка подсвечивается фоном напрямую */
-.admin-tab-bar .tab-item.active { background: var(--accent-soft); }
-
 /* Обёртка перехода между страницами (App.jsx) */
 .page-transition { min-height: 40vh; }
 
@@ -50,6 +46,100 @@
 /* Свайп карусели: курсор-ладонь */
 .day-carousel { cursor: grab; }
 .day-carousel.dragging { cursor: grabbing; }
+
+/* ---------- Экран загрузки: три огня на дышащей орбите ---------- */
+/* Те же оттенки, что огни фона входа и типы пар (токены --blue/--green/
+   --amber сами переключаются с темой). Огни мягкие (радиальный градиент
+   + блюр), кольцо вращается с переменной скоростью (ease-in-out),
+   а радиус орбиты дважды за оборот сжимается почти в центр — огни
+   смешиваются в один цветной сгусток — и расходится в широкий
+   треугольник. Дыхание задано обычным transform на самих огнях
+   (не через CSS-переменную): так оно интерполируется в любом браузере.
+   Масштаб всего блока дышит в том же ритме для усиления эффекта. */
+
+.loader-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  /* Огни на пике расходятся шире сцены: не даём им расширять страницу */
+  overflow: hidden;
+  padding: calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 20px);
+}
+
+.loader {
+  position: relative;
+  /* Размер сцены — от ширины экрана; cqw ниже масштабирует орбиту
+     и блюр пропорционально, чтобы на узких телефонах огни не вылезали. */
+  width: min(440px, 94vw);
+  aspect-ratio: 1;
+  container-type: inline-size;
+  animation: loader-scale 2.4s ease-in-out infinite;
+}
+
+.loader-ring {
+  position: absolute;
+  inset: 0;
+  animation: loader-spin 4.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.loader-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Огромные туманные пятна: больше половины сцены, едва заметное ядро,
+     край растворяет длинный градиент, форму окончательно смывает
+     сильный блюр — далёкие огни в тумане без чёткого контура. */
+  width: 56%;
+  aspect-ratio: 1;
+  margin: -28% 0 0 -28%;
+  border-radius: 50%;
+  filter: blur(11cqw);
+  opacity: 0.55;
+  transform: rotate(var(--a, 0deg)) translateX(26cqw);
+  animation:
+    loader-breathe-dot 2.4s ease-in-out infinite,
+    loader-pulse 2.4s ease-in-out infinite;
+}
+
+.loader-dot:nth-child(1) {
+  --a: 0deg;
+  background: radial-gradient(closest-side, var(--blue) 0%, var(--blue) 12%, transparent 62%);
+}
+.loader-dot:nth-child(2) {
+  --a: 120deg;
+  background: radial-gradient(closest-side, var(--green) 0%, var(--green) 12%, transparent 62%);
+  animation-delay: -0.8s;
+}
+.loader-dot:nth-child(3) {
+  --a: 240deg;
+  background: radial-gradient(closest-side, var(--amber) 0%, var(--amber) 12%, transparent 62%);
+  animation-delay: -1.6s;
+}
+
+@keyframes loader-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes loader-breathe-dot {
+  0%, 100% { transform: rotate(var(--a, 0deg)) translateX(4cqw); }
+  50% { transform: rotate(var(--a, 0deg)) translateX(32cqw); }
+}
+
+@keyframes loader-scale {
+  0%, 100% { transform: scale(0.62); }
+  50% { transform: scale(1); }
+}
+
+@keyframes loader-pulse {
+  0%, 100% { opacity: 0.38; }
+  50% { opacity: 0.58; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader,
+  .loader-ring { animation: none !important; }
+  .loader-dot { animation: none !important; }
+}
 
 /* Уважение системной настройки: гасим CSS-переходы тоже
    (JS-анимации motion уже отключаются через MotionConfig) */

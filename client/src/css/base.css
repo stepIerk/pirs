@@ -1,98 +1,107 @@
 :root {
   color-scheme: light;
 
-  /* Монохром + фиолетовый акцент:
-     чистый белый холст, чистый чёрный текст, нейтральные серые,
-     фиолетовый — только акцент (primary, актив, лекции). */
+  /* Монохром: чистый белый холст, чёрный текст, нейтральный серый второй.
+     Цветного акцента нет — «акцент» это чёрный: им заливаются только
+     главные кнопки Glisse (--lg-fill) и активные состояния (TabBar, дни).
+     Серый — подложки, рамки, вторичный текст. Красный остаётся только
+     функционально: ошибка / удаление / «отсутствует» в посещаемости. */
   --bg: #ffffff;
-  --surface: rgba(255, 255, 255, 0.72);     /* стеклянные карточки */
-  --surface-strong: #ffffff;                /* непрозрачные блоки */
-  --surface-soft: rgba(0, 0, 0, 0.045);     /* приглушённые подложки */
-  --glass: rgba(255, 255, 255, 0.52);       /* фиксированные панели */
+  --surface: #ffffff;                        /* плоские карточки */
+  --surface-strong: #ffffff;                 /* строки внутри карточек — отделены рамкой */
+  --surface-soft: #f5f5f7;                   /* приглушённые подложки */
+  --glass: #ffffff;                          /* фиксированные панели (fallback таб-бара) */
   --glass-border: rgba(0, 0, 0, 0.09);
-  --card-muted: rgba(0, 0, 0, 0.04);
+  --card-muted: #f5f5f7;
   --text: #000000;
   --muted: #6e6e73;
   --note: #8e8e93;
   --line: #e5e5e5;
 
-  /* ---------- Акцент (единственный цветной) ---------- */
-  --accent: #7c3aed;
-  --accent-2: #a78bfa;
-  --accent-soft: rgba(124, 58, 237, 0.10);
+  /* ---------- Акцент = чёрный (в тёмной теме — белый) ---------- */
+  --accent: #000000;
+  --accent-rgb: 0, 0, 0;
+  --accent-soft: rgba(0, 0, 0, 0.06);
   --on-accent: #ffffff;
 
-  /* ---------- Семантика сведена к монохрому+фиолетовому ----------
-     green = «присутствует/активно» → фиолетовый;
-     amber = «болеет/предупреждение» → серый;
-     blue = фиолетовый светлее;
-     red остаётся только функционально (ошибка/удаление). */
-  --green: #7c3aed;      --green-soft: rgba(124, 58, 237, 0.12);  --green-on: #6d28d9;  --green-line: rgba(124, 58, 237, 0.35);
-  --red: #d92d20;        --red-soft: rgba(217, 45, 32, 0.08);     --red-on: #b42318;    --red-line: rgba(217, 45, 32, 0.28);
-  --amber: #6e6e73;      --amber-soft: rgba(0, 0, 0, 0.06);       --amber-on: #3a3a3c;  --amber-line: rgba(0, 0, 0, 0.18);
-  --blue: #8b5cf6;       --blue-soft: rgba(139, 92, 246, 0.12);   --blue-on: #6d28d9;   --blue-line: rgba(139, 92, 246, 0.32);
-  --warn-soft: rgba(0, 0, 0, 0.05);  --warn-line: rgba(0, 0, 0, 0.16);  --warn-on: #3a3a3c;
+  /* ---------- Цвет только там, где несёт смысл ----------
+     Основа монохромная, три приглушённых оттенка кодируют тип занятия
+     и статусы (не украшение):
+     blue  = лекция (индиго), green = семинар/практика, «выполнено»,
+             «присутствует» (бирюзово-зелёный), amber = консультация,
+             «болеет» (янтарь), red = ошибка/удаление/«отсутствует».
+     Насыщенность специально низкая — строгость важнее яркости. */
+  --green: #1e8a6b;      --green-soft: rgba(30, 138, 107, 0.12); --green-on: #146854;  --green-line: rgba(30, 138, 107, 0.32);
+  --red: #d92d20;        --red-soft: rgba(217, 45, 32, 0.08);   --red-on: #b42318;   --red-line: rgba(217, 45, 32, 0.28);
+  --amber: #b57e1e;      --amber-soft: rgba(181, 126, 30, 0.13); --amber-on: #87600f;  --amber-line: rgba(181, 126, 30, 0.36);
+  --blue: #6558d9;       --blue-soft: rgba(101, 88, 217, 0.11);  --blue-on: #4b3fc0;   --blue-line: rgba(101, 88, 217, 0.32);
+  --warn-soft: rgba(181, 126, 30, 0.10); --warn-line: rgba(181, 126, 30, 0.32); --warn-on: #87600f;
 
   /* ---------- Нейтральные бейджи (.type) ---------- */
-  --type-bg: #f2f2f2;
+  --type-bg: #f0f0f2;
   --type-on: #3a3a3c;
 
-  /* ---------- Тени (нейтральные, без цветного подтона) ---------- */
-  --shadow: 0 14px 45px rgba(0, 0, 0, 0.10);
-  --shadow-soft: 0 7px 24px rgba(0, 0, 0, 0.06);
-  --radius: 22px;
+  /* ---------- Тени: почти без теней, форму держит рамка ---------- */
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.04);
+  --radius: 20px;
 
-  /* ---------- Glisse (Liquid Glass) ---------- */
-  --lg-fill: #7c3aed;
-  --lg-on: #7c3aed;
+  /* ---------- Glisse (Liquid Glass) — монохром ----------
+     --lg-fill чёрный: filled-кнопки и слайдеры; в тёмной теме белый.
+     Дисперсию убрали в ноль — без цветных бликов по краям. */
+  --lg-fill: #000000;
+  --lg-on: #000000;
   --lg-off: #d4d4d8;
+  --lg-destructive: #d92d20;
   --lg-foreground: #000000;
-  --lg-glass: rgb(255 255 255 / 0.42);
-  --lg-glass-bend: 1.1;
-  --lg-glass-dispersion: 0.6;
-  --lg-blur: 18px;
+  --lg-glass: rgb(255 255 255 / 0.5);
+  --lg-glass-bend: 0.9;
+  --lg-glass-dispersion: 0;
+  --lg-blur: 16px;
   --lg-corner-shape: squircle;
 
   /* ---------- Нижний таб-бар ---------- */
   --tab-bar-offset: 20px;
 }
 
-/* ---------- Тёмная тема: чистый чёрный холст, белый текст, серые поверхности ---------- */
+/* ---------- Тёмная тема: чистый чёрный холст, тёмно-серые поверхности, белый текст ---------- */
 html[data-theme='dark'] {
   color-scheme: dark;
 
   --bg: #000000;
-  --surface: rgba(255, 255, 255, 0.09);
-  --surface-strong: #141416;
-  --surface-soft: rgba(255, 255, 255, 0.055);
-  --glass: rgba(20, 20, 22, 0.55);
+  --surface: #171717;
+  --surface-strong: #212124;
+  --surface-soft: #1c1c1e;
+  --glass: #171717;
   --glass-border: rgba(255, 255, 255, 0.14);
-  --card-muted: rgba(255, 255, 255, 0.06);
+  --card-muted: #1c1c1e;
   --text: #ffffff;
   --muted: #a1a1a6;
   --note: #98989f;
   --line: #2c2c2e;
 
-  --accent: #9d8cff;
-  --accent-2: #c4b5fd;
-  --accent-soft: rgba(157, 140, 255, 0.18);
-  --on-accent: #ffffff;
+  --accent: #ffffff;
+  --accent-rgb: 255, 255, 255;
+  --accent-soft: rgba(255, 255, 255, 0.12);
+  --on-accent: #000000;
 
-  --green: #9d8cff;      --green-soft: rgba(157, 140, 255, 0.18);  --green-on: #c4b5fd;  --green-line: rgba(157, 140, 255, 0.38);
-  --red: #f04438;        --red-soft: rgba(240, 68, 56, 0.16);      --red-on: #ffa69e;    --red-line: rgba(240, 68, 56, 0.36);
-  --amber: #a1a1a6;      --amber-soft: rgba(255, 255, 255, 0.09);  --amber-on: #d4d4d8;  --amber-line: rgba(255, 255, 255, 0.22);
-  --blue: #a78bfa;       --blue-soft: rgba(167, 139, 250, 0.16);   --blue-on: #c4b5fd;   --blue-line: rgba(167, 139, 250, 0.36);
-  --warn-soft: rgba(255, 255, 255, 0.07); --warn-line: rgba(255, 255, 255, 0.2); --warn-on: #e5e5ea;
+  --green: #4bb894;      --green-soft: rgba(75, 184, 148, 0.16);  --green-on: #84dcbd;  --green-line: rgba(75, 184, 148, 0.38);
+  --red: #f04438;        --red-soft: rgba(240, 68, 56, 0.16);     --red-on: #ffa69e;   --red-line: rgba(240, 68, 56, 0.36);
+  --amber: #d9a84e;      --amber-soft: rgba(217, 168, 78, 0.15);  --amber-on: #f2cd8a;  --amber-line: rgba(217, 168, 78, 0.4);
+  --blue: #9a8fff;       --blue-soft: rgba(154, 143, 255, 0.16);  --blue-on: #c0b8ff;   --blue-line: rgba(154, 143, 255, 0.38);
+  --warn-soft: rgba(217, 168, 78, 0.12); --warn-line: rgba(217, 168, 78, 0.36); --warn-on: #f2cd8a;
 
   --type-bg: #262628;
   --type-on: #d4d4d8;
 
-  --shadow: 0 14px 45px rgba(0, 0, 0, 0.55);
-  --shadow-soft: 0 7px 24px rgba(0, 0, 0, 0.42);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.35);
 
-  /* Glisse в тёмной теме (data-theme на <html> ставит ThemeContext) */
-  --lg-fill: #8b5cf6;
-  --lg-on: #8b5cf6;
+  /* Glisse в тёмной теме (data-theme на <html> ставит ThemeContext).
+     Заливка filled-кнопок белая; их чёрный текст — в surfaces.css
+     (Glisse красит текст filled-кнопок в #fff намертво). */
+  --lg-fill: #ffffff;
+  --lg-on: #ffffff;
   --lg-off: #3a3a3c;
   --lg-foreground: #ffffff;
   --lg-glass: rgb(255 255 255 / 0.10);
@@ -122,30 +131,16 @@ body {
   transition: background 0.25s ease, color 0.25s ease;
 }
 
-/* Подложка под стекло: очень тихие фиолетово-серые свечения на чистом
-   холсте — Glisse есть что замораживать (frost) и преломлять по краям.
-   Базовый фон при этом остаётся чисто белым/чёрным. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(560px 360px at 8% -6%, rgba(124, 58, 237, 0.10), transparent 65%),
-    radial-gradient(640px 420px at 105% 8%, rgba(0, 0, 0, 0.055), transparent 60%),
-    radial-gradient(720px 520px at 50% 115%, rgba(124, 58, 237, 0.07), transparent 65%);
-}
-
-html[data-theme='dark'] body::before {
-  background:
-    radial-gradient(560px 360px at 8% -6%, rgba(139, 92, 246, 0.16), transparent 65%),
-    radial-gradient(640px 420px at 105% 8%, rgba(255, 255, 255, 0.05), transparent 60%),
-    radial-gradient(720px 520px at 50% 115%, rgba(139, 92, 246, 0.10), transparent 65%);
-}
+/* Подложки под стекло нет: холст чисто белый/чёрный. «Жизнь» под
+   Glisse-таб-баром даёт прокручивающийся контент страницы. */
 
 button {
   font-family: inherit;
+}
+
+/* Ссылки — монохром: текст наследует цвет, класс может переопределить */
+a {
+  color: var(--text);
 }
 
 .wrap {
@@ -162,4 +157,3 @@ button {
 }
 
 /* ---------- Hero-секция удалена ---------- */
-

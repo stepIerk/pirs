@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Button } from 'glisse'
 import { useAuth } from '../context/AuthContext'
 import {
   ATTENDANCE_HISTORY_PAGE, EMPTY_ATTENDANCE_DAY,
@@ -31,14 +32,13 @@ const plural = (n, one, few, many) => {
 function WeekChips({ weekStart, selectedDate, markedDates, onPick }) {
   return (
     <div className="attendance-week">
-      <button
-        type="button"
-        className="attendance-week-nav"
+      <Button
+        size="lg"
+        icon={<ChevronLeft />}
         aria-label="Предыдущая неделя"
+        style={{ flex: 'none' }}
         onClick={() => onPick(toISODate(addDays(weekStart, -7)))}
-      >
-        <ChevronLeft size={16} aria-hidden="true" />
-      </button>
+      />
       {Array.from({ length: 7 }, (_, i) => {
         const iso = toISODate(addDays(weekStart, i))
         const marked = markedDates.has(iso)
@@ -57,14 +57,13 @@ function WeekChips({ weekStart, selectedDate, markedDates, onPick }) {
           </button>
         )
       })}
-      <button
-        type="button"
-        className="attendance-week-nav"
+      <Button
+        size="lg"
+        icon={<ChevronRight />}
         aria-label="Следующая неделя"
+        style={{ flex: 'none' }}
         onClick={() => onPick(toISODate(addDays(weekStart, 7)))}
-      >
-        <ChevronRight size={16} aria-hidden="true" />
-      </button>
+      />
     </div>
   )
 }
@@ -205,19 +204,24 @@ function AttendanceTab() {
               >
                 <span className="attendance-name">{name}</span>
                 <span className="attendance-status" role="group" aria-label={`Статус: ${name}`}>
-                  {STATUSES.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      title={s.title}
-                      aria-label={s.title}
-                      aria-pressed={st === s.id}
-                      className={`attendance-seg ${s.id}${st === s.id ? ' active' : ''}`}
-                      onClick={() => setStatus(name, s.id)}
-                    >
-                      {s.emoji}
-                    </button>
-                  ))}
+                  {STATUSES.map((s) => {
+                    const active = st === s.id
+                    return (
+                      <Button
+                        key={s.id}
+                        size="lg"
+                        style={{ flex: 1, fontSize: 19 }}
+                        variant={active && s.id !== 'absent' ? 'filled' : undefined}
+                        tint={active && s.id === 'sick' ? 'var(--amber)' : undefined}
+                        destructive={active && s.id === 'absent'}
+                        aria-label={s.title}
+                        aria-pressed={active}
+                        onClick={() => setStatus(name, s.id)}
+                      >
+                        {s.emoji}
+                      </Button>
+                    )
+                  })}
                 </span>
               </li>
             )
@@ -232,15 +236,15 @@ function AttendanceTab() {
         {error && <p className="form-error">{error}</p>}
 
         <div className="day-editor-actions">
-          <button type="button" className="btn btn-primary" disabled={saving || !dirty} onClick={save}>
-            {saving ? 'Сохраняю…' : dirty ? 'Сохранить' : 'Сохранено'}
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => markAll('present')}>
+          <Button variant="filled" loading={saving} disabled={!dirty} onClick={save}>
+            {dirty ? 'Сохранить' : 'Сохранено'}
+          </Button>
+          <Button onClick={() => markAll('present')}>
             Все ✅
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => markAll('absent')}>
+          </Button>
+          <Button onClick={() => markAll('absent')}>
             Все ❌
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -274,13 +278,11 @@ function AttendanceTab() {
         </ul>
         {history.length >= historyLimit && (
           <div className="day-editor-actions">
-            <button
-              type="button"
-              className="btn btn-ghost"
+            <Button
               onClick={() => setHistoryLimit((limit) => limit + ATTENDANCE_HISTORY_PAGE)}
             >
               Показать более ранние
-            </button>
+            </Button>
           </div>
         )}
       </div>

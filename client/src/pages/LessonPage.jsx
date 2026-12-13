@@ -15,6 +15,7 @@ import { useForceRepaint } from '../utils/useForceRepaint'
 import { fadeUp, itemVariants, listVariants } from '../utils/anim'
 import { fromISODate, formatRuDate, WEEKDAY_TITLES, weekdayKeyOf } from '../utils/dates'
 import { dayLink } from '../utils/dayParam'
+import { Button, Input } from 'glisse'
 import { LessonNotes, LessonLinks } from '../components/LessonMaterials.jsx'
 import floorPlanPdf from '../assets/Планы этажей.pdf'
 
@@ -156,10 +157,9 @@ function LessonPage() {
   return (
     <div className="wrap lesson-page">
       <nav className="lesson-top">
-        <button type="button" className="back-btn back-pill" onClick={backToSchedule}>
-          <ArrowLeft size={16} aria-hidden="true" />
+        <Button icon={<ArrowLeft />} onClick={backToSchedule}>
           Расписание
-        </button>
+        </Button>
         <span className="lesson-top-date">
           {dateObj ? `${weekdayTitle} · ${formatRuDate(date)}` : ''}
         </span>
@@ -252,16 +252,15 @@ function LessonPage() {
                       <span className="task-check" aria-hidden="true" />
                       <span className="task-text">{h.text}</span>
                       {canDeleteHw && (
-                        <button
-                          type="button"
+                        <Button
+                          destructive
+                          size="sm"
                           className="row-delete"
-                          title="Удалить задание"
                           aria-label="Удалить домашнее задание"
                           disabled={hwBusy}
                           onClick={() => removeHw(h)}
-                        >
-                          <Trash2 size={15} aria-hidden="true" />
-                        </button>
+                          icon={<Trash2 />}
+                        />
                       )}
                     </motion.li>
                   ))}
@@ -270,36 +269,34 @@ function LessonPage() {
             )}
 
             {!hwFormOpen ? (
-              <button type="button" className="attach-add" onClick={() => setHwFormOpen(true)}>
-                <Plus size={14} aria-hidden="true" />
+              <Button size="sm" icon={<Plus />} onClick={() => setHwFormOpen(true)}>
                 Добавить задание
-              </button>
+              </Button>
             ) : (
               <form className="attach-form" onSubmit={submitHw}>
-                <input
+                <Input
                   type="text"
+                  aria-label="Новое задание"
                   placeholder="Что задали?"
                   value={hwText}
                   maxLength={1000}
-                  onChange={(e) => setHwText(e.target.value)}
+                  onValueChange={setHwText}
                   required
                   autoFocus
                 />
                 {hwError && (
                   <span className="attach-error">
-                    {hwError}
-                    <button type="button" onClick={() => setHwError('')} aria-label="Скрыть ошибку">
-                      <X size={12} aria-hidden="true" />
-                    </button>
+                    {hwError}{' '}
+                    <Button size="sm" icon={<X />} onClick={() => setHwError('')} aria-label="Скрыть ошибку" />
                   </span>
                 )}
                 <div className="attach-form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={hwBusy || !hwText.trim()}>
-                    {hwBusy ? 'Сохраняю…' : 'Добавить'}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setHwFormOpen(false)}>
+                  <Button type="submit" variant="filled" loading={hwBusy} disabled={!hwText.trim()}>
+                    Добавить
+                  </Button>
+                  <Button onClick={() => setHwFormOpen(false)}>
                     Отмена
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}

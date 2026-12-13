@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FileText, Link2, Plus, X } from 'lucide-react'
+import { Button, Input } from 'glisse'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
 import { addLessonLink, deleteLessonLink, deleteNote } from '../firebase/data'
@@ -47,16 +48,15 @@ export function LessonNotes({ subject, lessonKey, date, notes = [] }) {
                 {n.title || 'Конспект'}
               </a>
               {(isAdmin || isLeader) && (
-                <button
-                  type="button"
+                <Button
+                  destructive
+                  size="sm"
                   className="row-delete"
-                  title="Удалить конспект"
                   aria-label="Удалить конспект"
                   disabled={busy}
                   onClick={() => removeNote(n)}
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
+                  icon={<X />}
+                />
               )}
             </span>
           ))}
@@ -81,16 +81,14 @@ export function LessonNotes({ subject, lessonKey, date, notes = [] }) {
             <FileText size={18} />
           </span>
           <p>Конспектов пока нет</p>
-          <button type="button" className="empty-cta" onClick={() => setFormOpen(true)}>
-            <Plus size={14} aria-hidden="true" />
+          <Button variant="filled" icon={<Plus />} onClick={() => setFormOpen(true)}>
             Добавить конспект
-          </button>
+          </Button>
         </div>
       ) : (!formOpen && (
-        <button type="button" className="attach-add" onClick={() => setFormOpen(true)}>
-          <Plus size={14} aria-hidden="true" />
+        <Button size="sm" icon={<Plus />} onClick={() => setFormOpen(true)}>
           Добавить конспект
-        </button>
+        </Button>
       ))}
     </>
   )
@@ -130,27 +128,29 @@ function LinkForm({ subject, lessonKey, date, onDone, onCancel }) {
 
   return (
     <form className="attach-form" onSubmit={submit}>
-      <input
+      <Input
         type="url"
+        aria-label="Ссылка на материал"
         placeholder="https://ссылка на материал"
         value={url}
-        onChange={(e) => setUrl(e.target.value)}
+        onValueChange={setUrl}
         required
       />
-      <input
+      <Input
         type="text"
+        aria-label="Название"
         placeholder="Название (необязательно)"
         value={label}
-        onChange={(e) => setLabel(e.target.value)}
+        onValueChange={setLabel}
       />
       {error && <span className="attach-error">{error}</span>}
       <div className="attach-form-actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Сохраняю…' : 'Добавить'}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+        <Button type="submit" variant="filled" loading={busy}>
+          Добавить
+        </Button>
+        <Button onClick={onCancel}>
           Отмена
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -178,15 +178,14 @@ export function LessonLinks({ subject, lessonKey, date, lessonLinks = [], subjec
         {l.label || l.url}
       </a>
       {isAdmin && (
-        <button
-          type="button"
+        <Button
+          destructive
+          size="sm"
           className="row-delete"
-          title="Удалить ссылку"
           aria-label="Удалить ссылку"
           onClick={() => deleteLessonLink(l)}
-        >
-          <X size={15} aria-hidden="true" />
-        </button>
+          icon={<X />}
+        />
       )}
     </span>
   )
@@ -212,16 +211,14 @@ export function LessonLinks({ subject, lessonKey, date, lessonLinks = [], subjec
               <Link2 size={18} />
             </span>
             <p>Ссылок к уроку пока нет</p>
-            <button type="button" className="empty-cta" onClick={() => setForm('lesson')}>
-              <Plus size={14} aria-hidden="true" />
+            <Button variant="filled" icon={<Plus />} onClick={() => setForm('lesson')}>
               Добавить ссылку
-            </button>
+            </Button>
           </div>
         ) : (
-          <button type="button" className="attach-add" onClick={() => setForm('lesson')}>
-            <Plus size={14} aria-hidden="true" />
+          <Button size="sm" icon={<Plus />} onClick={() => setForm('lesson')}>
             Добавить ссылку
-          </button>
+          </Button>
         )}
       </div>
 
@@ -242,16 +239,14 @@ export function LessonLinks({ subject, lessonKey, date, lessonLinks = [], subjec
               <Link2 size={18} />
             </span>
             <p>Общих ссылок предмета пока нет</p>
-            <button type="button" className="empty-cta" onClick={() => setForm('subject')}>
-              <Plus size={14} aria-hidden="true" />
+            <Button variant="filled" icon={<Plus />} onClick={() => setForm('subject')}>
               Добавить ссылку
-            </button>
+            </Button>
           </div>
         ) : (
-          <button type="button" className="attach-add" onClick={() => setForm('subject')}>
-            <Plus size={14} aria-hidden="true" />
+          <Button size="sm" icon={<Plus />} onClick={() => setForm('subject')}>
             Добавить ссылку
-          </button>
+          </Button>
         )}
       </div>
     </>

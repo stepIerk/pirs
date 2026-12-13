@@ -1,4 +1,6 @@
-/* ---------- Нижний таб-бар (стеклянный, iOS-стиль) ---------- */
+/* ---------- Нижний таб-бар: fallback, пока грузится Glisse TabBar ---------- */
+/* Видимая всегда только одна-две первых отрисовки (ленивый чанк Glisse),
+   поэтому fallback — плоская панель без стекла, но с той же геометрией. */
 
 .tab-bar {
   position: fixed;
@@ -10,18 +12,10 @@
   gap: 0px;
   width: min(430px, calc(100% - 24px));
   padding: 6px;
-  background: var(--glass);
-  backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  border: 1px solid var(--glass-border);
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
   border-radius: 999px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16);
-}
-
-/* Тёмная тема: тень таб-бара на чёрной основе (фиолетовая на тёмном
-   фоне не видна) */
-html[data-theme='dark'] .tab-bar {
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow-soft);
 }
 
 .tab-item {
@@ -40,8 +34,8 @@ html[data-theme='dark'] .tab-bar {
 }
 
 .tab-item.active {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .tab-item:active { transform: scale(0.95); }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Globe, Library, Link2, Map as MapIcon, Plus, Search, X } from 'lucide-react'
+import { Globe, Library, Link2, Map as MapIcon, Plus, X } from 'lucide-react'
+import { Button, Input, SearchField } from 'glisse'
 import { useSubjectLinks, useScheduleData, addGeneralLink, deleteLessonLink } from '../firebase/data'
 import { useGroup } from '../context/GroupContext'
 import { useForceRepaint } from '../utils/useForceRepaint'
@@ -105,14 +106,13 @@ function GeneralSection({ links, open, onToggle }) {
                         {l.label || l.url}
                       </a>
                       {isAdmin && (
-                        <button
-                          type="button"
-                          className="attach-delete"
-                          title="Удалить ссылку"
+                        <Button
+                          destructive
+                          size="sm"
+                          icon={<X />}
+                          aria-label="Удалить ссылку"
                           onClick={() => remove(l)}
-                        >
-                          <X size={14} aria-hidden="true" />
-                        </button>
+                        />
                       )}
                     </motion.span>
                   ))}
@@ -122,35 +122,36 @@ function GeneralSection({ links, open, onToggle }) {
               {formOpen ? (
             <div className="subject-form">
               <form className="attach-form" onSubmit={submit}>
-                <input
+                <Input
                   type="url"
+                  aria-label="Общая ссылка"
                   placeholder="https://ссылка"
                   value={url}
-                  onChange={(e) => setUrl(e.target.value)}
+                  onValueChange={setUrl}
                   required
                 />
-                <input
+                <Input
                   type="text"
+                  aria-label="Название"
                   placeholder="Название (необязательно)"
                   value={label}
-                  onChange={(e) => setLabel(e.target.value)}
+                  onValueChange={setLabel}
                 />
                 {error && <span className="attach-error">{error}</span>}
                 <div className="attach-form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={busy}>
-                    {busy ? 'Сохраняю…' : 'Добавить'}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setFormOpen(false)}>
+                  <Button type="submit" variant="filled" loading={busy}>
+                    Добавить
+                  </Button>
+                  <Button onClick={() => setFormOpen(false)}>
                     Отмена
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
           ) : (
-            <button type="button" className="attach-add" onClick={() => setFormOpen(true)}>
-              <Plus size={14} aria-hidden="true" />
-              добавить общую ссылку
-            </button>
+            <Button size="sm" icon={<Plus />} onClick={() => setFormOpen(true)}>
+              Добавить общую ссылку
+            </Button>
           )}
             </div>
           </motion.div>
@@ -262,28 +263,17 @@ export default function MaterialsPage() {
           <strong>Карта этажей</strong>
           <span>PDF · схема корпусов</span>
         </span>
-        <span className="action-arrow" aria-hidden="true">↗</span>
+        <span className="floor-arrow" aria-hidden="true">↗</span>
       </a>
 
-      <label className="search-bar">
-        <Search size={16} aria-hidden="true" />
-        <input
-          type="search"
-          placeholder="Поиск по названиям ссылок…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {query && (
-          <button
-            type="button"
-            className="search-clear"
-            onClick={() => setQuery('')}
-            aria-label="Очистить поиск"
-          >
-            <X size={14} aria-hidden="true" />
-          </button>
-        )}
-      </label>
+      <SearchField
+        aria-label="Поиск по названиям ссылок"
+        placeholder="Поиск по названиям ссылок…"
+        value={query}
+        onValueChange={setQuery}
+        clearable
+        style={{ width: '100%' }}
+      />
 
       {visibleSubjects.length === 0 && !showGeneral ? (
         <p className="mat-empty-page">

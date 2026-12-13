@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link2, Plus, X } from 'lucide-react'
+import { Button, Input } from 'glisse'
 import { addLessonLink, deleteLessonLink } from '../firebase/data'
 import { useGroup } from '../context/GroupContext'
 import { listVariants, itemVariants } from '../utils/anim'
@@ -40,24 +41,26 @@ export function LinkAddForm({ subject, onDone }) {
 
   return (
     <form className="attach-form" onSubmit={submit}>
-      <input
+      <Input
         type="url"
+        aria-label="Ссылка на материал"
         placeholder="https://ссылка на материал"
         value={url}
-        onChange={(e) => setUrl(e.target.value)}
+        onValueChange={setUrl}
         required
       />
-      <input
+      <Input
         type="text"
+        aria-label="Название"
         placeholder="Название (необязательно)"
         value={label}
-        onChange={(e) => setLabel(e.target.value)}
+        onValueChange={setLabel}
       />
       {error && <span className="attach-error">{error}</span>}
       <div className="attach-form-actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Сохраняю…' : 'Добавить'}
-        </button>
+        <Button type="submit" variant="filled" loading={busy}>
+          Добавить
+        </Button>
       </div>
     </form>
   )
@@ -124,14 +127,13 @@ function SubjectSection({ subject, links, open, onToggle, formOpen, onFormOpen, 
                         {l.label || l.url}
                       </a>
                       {isAdmin && (
-                        <button
-                          type="button"
-                          className="attach-delete"
-                          title="Удалить ссылку"
+                        <Button
+                          destructive
+                          size="sm"
+                          icon={<X />}
+                          aria-label="Удалить ссылку"
                           onClick={() => remove(l)}
-                        >
-                          <X size={14} aria-hidden="true" />
-                        </button>
+                        />
                       )}
                     </motion.span>
                   ))}
@@ -141,15 +143,14 @@ function SubjectSection({ subject, links, open, onToggle, formOpen, onFormOpen, 
           {formOpen ? (
             <div className="subject-form">
               <LinkAddForm subject={subject} onDone={onFormClose} />
-              <button type="button" className="btn btn-ghost btn-small" onClick={onFormClose}>
+              <Button size="sm" onClick={onFormClose}>
                 Отмена
-              </button>
+              </Button>
             </div>
           ) : (
-            <button type="button" className="attach-add" onClick={onFormOpen}>
-              <Plus size={14} aria-hidden="true" />
-              добавить ссылку
-            </button>
+            <Button size="sm" icon={<Plus />} onClick={onFormOpen}>
+              Добавить ссылку
+            </Button>
           )}
           </div>
           </motion.div>

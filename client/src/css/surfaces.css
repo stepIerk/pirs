@@ -1,0 +1,98 @@
+/* Плоские поверхности приложения — без самодельного «стекла»:
+   непрозрачная заливка + тонкая рамка. Стекло в приложении теперь
+   только внутри самих Glisse-компонентов (TabBar, Button, Sheet…),
+   а также на больших входных плашках (см. .auth-card в groups.css). */
+
+/* Textarea: у Glisse её нет, поэтому поле — прозрачная textarea
+   внутри Glisse Glass (списки студентов при создании группы и в админке). */
+.glass-wrap textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* ≥16px: iOS не зумитит поле при фокусе */
+  resize: vertical;
+}
+
+.glass-wrap textarea::placeholder { color: var(--muted); }
+
+/* Обёртка Glisse TabBar: геометрия фиксированного бара внизу экрана.
+   Отступ от низа — фиксированный (без safe-area): в standalone-PWA на iOS
+   env(safe-area-inset-bottom) уводит панель вверх (см. tab-bar.css).
+   container-type: inline-size даёт бару ниже cqw-единицы (см. --lg-tab-width). */
+.tab-bar-wrap {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--tab-bar-offset);
+  z-index: 40;
+  width: min(430px, calc(100% - 24px));
+  container-type: inline-size;
+}
+.tab-bar-wrap .tab-bar {
+  position: relative;
+  left: auto;
+  transform: none;
+  bottom: auto;
+  width: 100%;
+}
+.tab-bar-wrap .lg-tab-bar {
+  width: 100%;
+}
+/* Glisse меряет слот линзы как (ширина бара − отступы) / число вкладок,
+   а сами вкладки рисует шириной --lg-tab-width (72px у бара с иконками)
+   и flex:none: растянутый на 100% бар без правки этой переменной ставит
+   вкладки слева по 72px, а линзу ведёт по широким слотам — они расходятся.
+   Поэтому ширина вкладки обязана равняться ширине слота:
+   (ширина бара − 2×4px inset) / 5 вкладок. Первое значение — фолбэк
+   для браузеров без container units. */
+.tab-bar-wrap .lg-tab-bar[data-icons] {
+  --lg-tab-width: 72px;
+  --lg-tab-width: calc((100cqw - 8px) / 5);
+}
+.tab-bar-wrap.admin-tab-wrap {
+  width: min(520px, calc(100% - 24px));
+}
+.tab-bar-wrap.admin-tab-wrap .lg-segmented {
+  width: 100%;
+  /* Сегмент у Glisse без inset (0px): слот = ширина бара / 4 сегмента */
+  --lg-tab-width: 84px;
+  --lg-tab-width: calc(100cqw / 4);
+}
+
+/* Filled-кнопка Glisse жёстко красит текст в белый (#fff в её CSS,
+   переменной под это нет). В тёмной теме заливка у нас белая (--lg-fill),
+   поэтому текст обязан быть чёрным, иначе белый на белом. В светлой
+   теме заливка чёрная — белый текст уже задан самой Glisse. */
+html[data-theme='dark'] .lg-button[data-variant='filled'] {
+  color: #000000;
+}
+
+/* Бейдж непрочитанного на вкладке «Лента» (Glisse TabBar, label-нода).
+   Акцент монохромный: чёрный кружок с белой цифрой (в тёмной — наоборот). */
+.tab-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.tab-badge-count {
+  position: absolute;
+  top: -5px;
+  right: -14px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  padding: 0 4px;
+  font-weight: 800;
+}
