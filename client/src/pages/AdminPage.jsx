@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheck, Trash2 } from 'lucide-react'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
@@ -8,7 +8,7 @@ import { signOut } from '../firebase/auth'
 import {
   useScheduleData, useMembersLive, useRoster,
   saveTemplateDay, importTemplateFromJson,
-  saveDayOverride, deleteDayOverride, saveGroupMeta,
+  saveDayOverride, deleteDayOverride, saveGroupMeta, deleteGroup,
 } from '../firebase/data'
 import {
   setMemberRole, removeMember, addRosterNames, removeRosterEntry,
@@ -68,6 +68,7 @@ function NotAdmin({ user, isLeader, role }) {
 
 function GroupTab() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const { groupId, group } = useGroup()
   const members = useMembersLive()
   const roster = useRoster()
@@ -223,6 +224,33 @@ function GroupTab() {
           {group?.legacy && <p className="muted">Группа является наследницей старой группы 118.</p>}
         </div>
       )}
+
+      <div className="admin-card danger-card">
+        <h2><Trash2 size={17} aria-hidden="true" /> Удаление группы</h2>
+        <p className="muted">
+          Безвозвратно удаляет группу целиком: участников, расписание, домашние задания,
+          конспекты, ссылки, посещаемость и все файлы группы в хранилище. Студенты сразу
+          потеряют доступ, ссылка-приглашение перестанет работать, адрес группы
+          освободится. Восстановить группу будет нельзя.
+        </p>
+        <GlassButton
+          material="tinted"
+          className="bg-red-600 text-white"
+          icon={<Trash2 />}
+          disabled={busy}
+          onClick={async () => {
+            const name = group?.groupName ?? groupId
+            if (!(await askConfirm(`Удалить группу «${name}» безвозвратно? Все данные и файлы группы будут удалены.`, 'Удалить группу'))) return
+            run(async () => {
+              const idToken = await user.getIdToken()
+              await deleteGroup(groupId, { idToken })
+              navigate('/', { replace: true })
+            }, 'Группа удалена')
+          }}
+        >
+          Удалить группу
+        </GlassButton>
+      </div>
 
       {message && <p className="muted">{message}</p>}
       {error && <p className="form-error">{error}</p>}

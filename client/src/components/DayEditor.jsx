@@ -5,6 +5,7 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { makeLesson } from '../utils/scheduleModel'
+import subjectsData from '../data/subjects.json'
 
 const KIND_OPTIONS = [
   { value: 'lecture', label: 'Лекция' },
@@ -52,6 +53,10 @@ function DayEditor({ initial, onSave, saving }) {
 
   return (
     <div className="day-editor">
+      {/* Подсказки предметов: своё название писать можно, datalist лишь предлагает основные */}
+      <datalist id="subject-suggestions">
+        {(subjectsData.subjects ?? []).map((name) => <option key={name} value={name} />)}
+      </datalist>
       {lessons.map((lesson, i) => (
         <fieldset className="lesson-edit" key={`lesson-${i}`}>
           <legend>
@@ -97,7 +102,7 @@ function DayEditor({ initial, onSave, saving }) {
                 </label>
                 <label className="field field-wide">
                   <span>Предмет</span>
-                  <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" aria-label={`Предмет пары ${i + 1}`} value={lesson.subject ?? ''} onValueChange={(v) => update(i, 'subject', v)} />
+                  <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="text" list="subject-suggestions" aria-label={`Предмет пары ${i + 1}`} value={lesson.subject ?? ''} onValueChange={(v) => update(i, 'subject', v)} />
                 </label>
                 <label className="field field-wide">
                   <span>Преподаватель</span>

@@ -4,7 +4,7 @@ import { listVariants, itemVariants } from '../utils/anim'
 import { useNavigate } from 'react-router-dom'
 import {
   BookOpen, CalendarDays, GraduationCap, Hash, LogOut, Moon, Settings2,
-  ShieldCheck, Sun, UserRound, Users, Plus,
+  ShieldCheck, Sun, Trash2, UserRound, Users, Plus,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
@@ -14,6 +14,9 @@ import InstallHint from '../components/InstallHint.jsx'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import { GlassButton } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { askConfirm } from '../components/ConfirmDialog.jsx'
+import { deleteAccount } from '../firebase/data'
 
 const roleLabel = (role) => (role === 'admin' ? 'Администратор' : role === 'leader' ? 'Староста' : 'Студент')
 
@@ -23,6 +26,30 @@ export default function ProfilePage() {
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const [, setTick] = useState(0)
+  const [dangerOpen, setDangerOpen] = useState(false)
+  const [deletePassword, setDeletePassword] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  const confirmDeleteAccount = async () => {
+    if (!(await askConfirm('Удалить аккаунт безвозвратно? Восстановить его будет нельзя.', 'Удалить аккаунт'))) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await deleteAccount({ password: deletePassword })
+      navigate('/', { replace: true })
+    } catch (err) {
+      console.error('deleteAccount:', err)
+      setDeleteError(
+        err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential'
+          ? 'Неверный пароль'
+          : err.code === 'auth/requires-recent-login'
+            ? 'Сессия устарела — выйдите и войдите заново, затем повторите удаление.'
+            : err.message || 'Не удалось удалить аккаунт',
+      )
+      setDeleting(false)
+    }
+  }
 
   if (loading) return <LoadingScreen />
 
@@ -133,6 +160,56 @@ export default function ProfilePage() {
 
       <NotificationSettings />
       <InstallHint />
+
+      <motion.section className="profile-card danger-card" variants={itemVariants}>
+        <h2><Trash2 size={18} aria-hidden="true" /> Удаление аккаунта</h2>
+        <p className="muted">
+          Безвозвратно удаляет ваш профиль, прогресс обучения (карточки, тесты, чтение),
+          членство во всех группах и ваши публичные материалы. Группы, где вы администратор,
+          останутся без администратора — передайте права другому участнику или удалите
+          группу в панели управления.
+        </p>
+        {!dangerOpen ? (
+          <GlassButton
+            material="tinted"
+            className="bg-red-600 text-white"
+            icon={<Trash2 />}
+            onClick={() => setDangerOpen(true)}
+          >
+            Удалить аккаунт
+          </GlassButton>
+        ) : (
+          <div className="danger-confirm">
+            <p className="muted" style={{ margin: 0 }}>Введите текущий пароль для подтверждения:</p>
+            <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+              className="w-full"
+              type="password"
+              aria-label="Текущий пароль"
+              placeholder="Текущий пароль"
+              autoComplete="current-password"
+              value={deletePassword}
+              onValueChange={setDeletePassword}
+            />
+            {deleteError && <p className="form-error">{deleteError}</p>}
+            <div className="attach-form-actions">
+              <GlassButton
+                material="tinted"
+                className="bg-red-600 text-white"
+                disabled={deleting || !deletePassword}
+                onClick={confirmDeleteAccount}
+              >
+                {deleting ? 'Удаляем…' : 'Удалить навсегда'}
+              </GlassButton>
+              <GlassButton
+                disabled={deleting}
+                onClick={() => { setDangerOpen(false); setDeletePassword(''); setDeleteError('') }}
+              >
+                Отмена
+              </GlassButton>
+            </div>
+          </div>
+        )}
+      </motion.section>
     </motion.div>
   )
 }

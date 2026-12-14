@@ -9,7 +9,19 @@
  *   { action: 'put', groupId, idToken, fileName, contentType } → { url, key, publicUrl }
  *     — pre-signed PUT на 10 минут, только члену группы groupId;
  *       ключ: groups/{groupId}/notes/<ts>-<имя>.
+ *   { action: 'put-public', idToken, fileName, contentType } → { url, key, publicUrl }
+ *     — публичная библиотека: только подтверждённый email;
+ *       ключ: public/materials/{uid}/<ts>-<имя>.
+ *   { action: 'acl-public', key, idToken } → { url }
+ *     — pre-signed PUT ACL public-read на объект префикса public/materials/{uid}/:
+ *       после загрузки клиент ставит ACL, и файл читается по прямой ссылке
+ *       publicUrl без открытия доступа ко всему бакету.
+ *   { action: 'delete-public', key, idToken } → { url }
+ *     — pre-signed DELETE публичного файла: автору или админу приложения.
  *
+ *   { action: 'delete-group-files', groupId, idToken } → { deleted }
+ *     — удаляет все объекты префикса группы (groups/{groupId}/notes/...):
+ *       только администратору группы; вызывается при удалении группы.
  *   { action: 'delete', groupId, key, idToken } → { url }
  *     — pre-signed DELETE только админу/старосте этой группы.
  *       Legacy-ключи notes/... (файлы старой группы 118) удаляют
@@ -23,7 +35,7 @@
  */
 
 import { createSign } from 'node:crypto'
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3'
+import { S3Client, PutObjectCommand, DeleteObjectCommand, PutObjectAclCommand, ListObjectsV2Command, DeleteObjectsCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
 const CORS_HEADERS = {
@@ -100,7 +112,7 @@ async function verifyIdToken(idToken) {
     if (!res.ok) return null
     const data = await res.json()
     const user = data.users?.[0]
-    return user?.localId ? { uid: user.localId, email: user.email ?? null } : null
+    return user?.localId ? { uid: user.localId, email: user.email ?? null, emailVerified: user.emailVerified === true } : null
   } catch (err) {
     console.error('verifyIdToken:', err)
     return null
@@ -241,6 +253,54 @@ export const handler = async (event) => {
   const bucket = process.env.YA_BUCKET
   if (!bucket) return response(500, { error: 'YA_BUCKET не настроен' })
 
+  /* ----------------- Публичные материалы библиотеки ----------------- */
+  if (body.action === 'put-public' || body.action === 'delete-public' || body.action === 'acl-public') {
+    const identity = await verifyIdToken(body.idToken)
+    if (!identity) return response(401, { error: 'Требуется вход' })
+
+    if (body.action === 'put-public') {
+      if (!identity.emailVerified) return response(403, { error: 'Публично загружать можно только с подтверждённым email' })
+      const fileName = safeFileName(body.fileName)
+      const ext = fileName.split('.').pop()?.toLowerCase() ?? ''
+      if (!ALLOWED_EXTENSIONS.has(ext)) {
+        return response(400, { error: 'Файл такого типа загружать нельзя' })
+      }
+      const key = `public/materials/${identity.uid}/${Date.now()}-${fileName}`
+      if (key.length > MAX_KEY_LEN) return response(400, { error: 'Слишком длинное имя файла' })
+      const contentType = String(body.contentType || 'application/octet-stream').slice(0, 100)
+      const url = await getSignedUrl(
+        getS3(),
+        new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
+        { expiresIn: PRESIGN_TTL },
+      )
+      return response(200, { url, key, publicUrl: publicUrlOf(key) })
+    }
+
+    const key = String(body.key || '')
+    if (key.includes('..') || key.length > MAX_KEY_LEN) {
+      return response(400, { error: 'Некорректный путь объекта' })
+    }
+    const allowed = key.startsWith(`public/materials/${identity.uid}/`)
+      || Boolean(await hasLegacyRole(body.idToken, identity.uid, 'admins'))
+    if (!allowed) return response(403, { error: 'Удаление доступно только автору или администратору приложения' })
+
+    if (body.action === 'acl-public') {
+      const url = await getSignedUrl(
+        getS3(),
+        new PutObjectAclCommand({ Bucket: bucket, Key: key, ACL: 'public-read' }),
+        { expiresIn: PRESIGN_TTL },
+      )
+      return response(200, { url })
+    }
+
+    const url = await getSignedUrl(
+      getS3(),
+      new DeleteObjectCommand({ Bucket: bucket, Key: key }),
+      { expiresIn: PRESIGN_TTL },
+    )
+    return response(200, { url })
+  }
+
   const groupId = String(body.groupId ?? '')
   if (!GROUP_ID_RE.test(groupId)) return response(400, { error: 'Некорректный groupId' })
 
@@ -340,9 +400,43 @@ export const handler = async (event) => {
       return response(200, result)
     }
 
+    /* --------- Удаление всех файлов группы (только админ группы) --------- */
+    if (body.action === 'delete-group-files') {
+      const identity = await verifyIdToken(body.idToken)
+      if (!identity) return response(401, { error: 'Требуется вход' })
+      const role = await groupRole(body.idToken, groupId, identity.uid)
+      if (role !== 'admin') return response(403, { error: 'Удаление файлов группы доступно только её администратору' })
+
+      const prefix = `groups/${groupId}/notes/`
+      let deleted = 0
+      let continuationToken
+      // Потолок страниц: 50 × 1000 объектов — с запасом на любую группу,
+      // защита от бесконечного цикла при странностях листинга.
+      for (let page = 0; page < 50; page += 1) {
+        const listed = await getS3().send(new ListObjectsV2Command({
+          Bucket: bucket, Prefix: prefix, ContinuationToken: continuationToken, MaxKeys: 1000,
+        }))
+        const keys = (listed.Contents ?? []).map((item) => item.Key).filter(Boolean)
+        if (keys.length) {
+          await getS3().send(new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+          }))
+          deleted += keys.length
+        }
+        if (!listed.IsTruncated) break
+        continuationToken = listed.NextContinuationToken
+        if (!continuationToken) break
+      }
+      return response(200, { deleted, prefix })
+    }
+
     return response(400, { error: 'Неизвестное действие' })
   } catch (err) {
     console.error('handler:', err)
     return response(500, { error: err.message || 'Внутренняя ошибка' })
   }
 }
+
+
+//  ADMIN_EMAIL=... ADMIN_PASSWORD=... node client/scripts/import-obviously.mjs --apply

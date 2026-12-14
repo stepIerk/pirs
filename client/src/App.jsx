@@ -21,6 +21,16 @@ const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
 const LessonPage = lazy(() => import('./pages/LessonPage.jsx'))
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage.jsx'))
 const TestPage = lazy(() => import('./pages/TestPage.jsx'))
+const SubjectMaterialsPage = lazy(() => import('./pages/SubjectMaterialsPage.jsx'))
+const LibraryPage = lazy(() => import('./pages/LibraryPage.jsx'))
+const LibraryMaterialPage = lazy(() => import('./pages/LibraryPage.jsx').then((m) => ({ default: m.LibraryMaterialPage })))
+const LibraryUploadPage = lazy(() => import('./pages/LibraryPage.jsx').then((m) => ({ default: m.LibraryUploadPage })))
+const LibraryCardsPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.LibraryCardsPage })))
+const LibraryTestPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.LibraryTestPage })))
+const LibraryTrainingPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.LibraryTrainingPage })))
+const LibraryModerationPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.LibraryModerationPage })))
+const GroupCardsPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.GroupCardsPage })))
+const GroupTestPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.GroupTestPage })))
 
 const delayed = (el) => <Suspense fallback={null}>{el}</Suspense>
 
@@ -155,10 +165,20 @@ function Shell() {
           <Route path="/create-group" element={<CreateGroupPage />} />
           <Route path="/join/:groupId/:token" element={<JoinPage />} />
           <Route path="/test" element={delayed(<TestPage />)} />
+          <Route path="/library" element={delayed(<LibraryPage />)} />
+          <Route path="/library/upload" element={delayed(<LibraryUploadPage />)} />
+          <Route path="/library/training" element={delayed(<LibraryTrainingPage />)} />
+          <Route path="/library/moderation" element={delayed(<LibraryModerationPage />)} />
+          <Route path="/library/:materialId/cards" element={delayed(<LibraryCardsPage />)} />
+          <Route path="/library/:materialId/test" element={delayed(<LibraryTestPage />)} />
+          <Route path="/library/:materialId" element={delayed(<LibraryMaterialPage />)} />
           <Route path="/g/:groupId" element={<GroupLayout />}>
             <Route index element={<HomePage />} />
             <Route path="homework" element={delayed(<HomeworkPage />)} />
             <Route path="materials" element={delayed(<MaterialsPage />)} />
+            <Route path="materials/study/cards/:fileId" element={delayed(<GroupCardsPage />)} />
+            <Route path="materials/study/test/:fileId" element={delayed(<GroupTestPage />)} />
+            <Route path="materials/:subjectKey" element={delayed(<SubjectMaterialsPage />)} />
             <Route path="notifications" element={delayed(<NotificationsPage />)} />
             <Route path="profile" element={delayed(<ProfilePage />)} />
             <Route path="admin" element={delayed(<AdminPage />)} />

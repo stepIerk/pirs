@@ -47,7 +47,8 @@ service cloud.firestore {
       allow update: if isSignedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['firstName', 'lastName', 'displayName', 'email', 'createdAt']);
-      allow delete: if false;
+      // Самоудаление аккаунта (после переавторизации на клиенте).
+      allow delete: if isSignedIn() && request.auth.uid == uid;
 
       // Зеркало членств (источник правды — groups/{gid}/members/{uid})
       match /memberships/{gid} {
@@ -83,6 +84,74 @@ service cloud.firestore {
       match /devices/{id} {
         allow read, write: if isSignedIn() && request.auth.uid == uid;
       }
+
+      /* ---- Синхронизируемый учебный прогресс (карточки/тесты/чтение) ----
+         Живёт на сервере, а не в браузере: один аккаунт — все устройства.
+         Пишет и читает только владелец uid. */
+
+      // Статус одной карточки: users/{uid}/cardProgress/{materialKey}__{cardId}
+      match /cardProgress/{id} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['materialId', 'cardId', 'status', 'updatedAt'])
+          && request.resource.data.materialId is string
+          && request.resource.data.materialId.size() > 0 && request.resource.data.materialId.size() < 200
+          && request.resource.data.cardId is string
+          && request.resource.data.cardId.size() > 0 && request.resource.data.cardId.size() < 100
+          && request.resource.data.status in ['learned', 'forgot']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
+
+      // Попытки теста по материалу: users/{uid}/testProgress/{materialKey}
+      match /testProgress/{materialKey} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['materialId', 'attempts', 'bestCorrect', 'bestTotal', 'lastCorrect', 'lastTotal', 'lastDate', 'updatedAt'])
+          && request.resource.data.materialId is string
+          && request.resource.data.materialId.size() > 0 && request.resource.data.materialId.size() < 200
+          && request.resource.data.attempts is list
+          && request.resource.data.attempts.size() <= 20
+          && request.resource.data.bestCorrect is number && request.resource.data.bestCorrect >= 0
+          && request.resource.data.bestTotal is number && request.resource.data.bestTotal >= 0
+          && request.resource.data.lastCorrect is number && request.resource.data.lastCorrect >= 0
+          && request.resource.data.lastTotal is number && request.resource.data.lastTotal >= 0
+          && request.resource.data.lastDate is string && request.resource.data.lastDate.size() < 40
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
+
+      // Дни активности (серия тренировок): users/{uid}/activity/main
+      match /activity/{id} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['days', 'updatedAt'])
+          && request.resource.data.days is list
+          && request.resource.data.days.size() <= 400
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
+
+      // Позиция чтения материала: users/{uid}/readingProgress/{materialKey}
+      match /readingProgress/{materialKey} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['materialId', 'pct', 'headingId', 'headingText', 'page', 'pages', 'updatedAt'])
+          && request.resource.data.materialId is string
+          && request.resource.data.materialId.size() > 0 && request.resource.data.materialId.size() < 200
+          && request.resource.data.pct is number
+          && request.resource.data.pct >= 0 && request.resource.data.pct <= 100
+          && (request.resource.data.headingId == null
+              || (request.resource.data.headingId is string && request.resource.data.headingId.size() < 200))
+          && (request.resource.data.headingText == null
+              || (request.resource.data.headingText is string && request.resource.data.headingText.size() < 300))
+          && (request.resource.data.page == null
+              || (request.resource.data.page is number && request.resource.data.page >= 1))
+          && (request.resource.data.pages == null
+              || (request.resource.data.pages is number && request.resource.data.pages >= 1))
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
     }
 
     // Резервация уникальных адресов групп
@@ -91,7 +160,9 @@ service cloud.firestore {
       allow create: if isVerified()
         && request.resource.data.groupId == slug
         && request.resource.data.createdBy == request.auth.uid;
-      allow update, delete: if false;
+      allow update: if false;
+      // Резервация освобождается при удалении группы её администратором.
+      allow delete: if isGroupAdmin(slug);
     }
 
     /* ------------------------------- Группы ------------------------------- */
@@ -112,7 +183,15 @@ service cloud.firestore {
              'universityId', 'universityName', 'universityCity', 'faculty', 'facultyId',
              'courseLevel', 'courseLevelLabel', 'courseNumber', 'courseLabel',
              'groupName', 'title', 'updatedAt']);
-      allow delete: if false;
+      // Счётчик занятого места материалов: участник двигает только его
+      // (increment при загрузке/удалении файла), остальные поля не трогает.
+      allow update: if isVerified() && isMember(gid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['storageBytes'])
+        && request.resource.data.storageBytes is number
+        && request.resource.data.storageBytes >= 0;
+      // Удаление группы целиком — только её администратор (клиент сначала
+      // чистит подколлекции и файлы, документ удаляется последним).
+      allow delete: if isGroupAdmin(gid);
 
       match /members/{uid} {
         allow read: if isMember(gid) || (isSignedIn() && request.auth.uid == uid);
@@ -139,7 +218,10 @@ service cloud.firestore {
                    .hasOnly(['notifPrefs', 'inviteToken']))
             || (isGroupAdmin(gid)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']));
-        allow delete: if isGroupAdmin(gid) && request.auth.uid != uid;
+        // Удаляет участника админ группы; своё членство участник может
+        // удалить сам (выход из группы / удаление аккаунта).
+        allow delete: if (isGroupAdmin(gid) && request.auth.uid != uid)
+          || (isSignedIn() && request.auth.uid == uid);
       }
 
       match /schedule/{docId} {
@@ -158,10 +240,45 @@ service cloud.firestore {
         allow write: if isGroupAdmin(gid);
       }
 
+      match /materialFolders/{id} {
+        allow read: if isMember(gid);
+        allow create: if isVerified() && isMember(gid)
+          && request.resource.data.keys().hasOnly(['name', 'createdAt', 'createdBy'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() < 200;
+        allow update: if false;
+        allow delete: if isGroupLeaderOrAdmin(gid);
+      }
+
+      match /subjectFiles/{id} {
+        allow read: if isMember(gid);
+        allow create: if isVerified() && isMember(gid)
+          && request.resource.data.keys().hasOnly(['subject', 'title', 'url', 'storagePath', 'sizeBytes', 'teacher', 'universityName', 'faculty', 'createdAt', 'createdBy'])
+          && request.resource.data.subject is string
+          && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() < 200
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0 && request.resource.data.title.size() < 300
+          && request.resource.data.url is string
+          && request.resource.data.url.size() > 5 && request.resource.data.url.size() < 600
+          && (request.resource.data.storagePath == null
+              || (request.resource.data.storagePath is string
+                  && request.resource.data.storagePath.size() < 300
+                  && request.resource.data.storagePath.matches('^groups/' + gid + '/notes/.*$')))
+          && (request.resource.data.sizeBytes == null
+              || (request.resource.data.sizeBytes is number && request.resource.data.sizeBytes >= 0))
+          && (request.resource.data.teacher == null
+              || (request.resource.data.teacher is string && request.resource.data.teacher.size() < 200))
+          && (request.resource.data.universityName == null
+              || (request.resource.data.universityName is string && request.resource.data.universityName.size() < 300))
+          && (request.resource.data.faculty == null
+              || (request.resource.data.faculty is string && request.resource.data.faculty.size() < 300));
+        allow update, delete: if isGroupLeaderOrAdmin(gid);
+      }
+
       match /notes/{noteId} {
         allow read: if isMember(gid);
         allow create: if isVerified() && isMember(gid)
-          && request.resource.data.keys().hasOnly(['lessonKey', 'date', 'subject', 'title', 'url', 'storagePath', 'createdAt', 'createdBy'])
+          && request.resource.data.keys().hasOnly(['lessonKey', 'date', 'subject', 'title', 'url', 'storagePath', 'createdAt', 'createdBy', 'teacher', 'sizeBytes', 'universityName', 'faculty'])
           && request.resource.data.lessonKey is string
           && request.resource.data.lessonKey.size() > 0 && request.resource.data.lessonKey.size() < 300
           && request.resource.data.date is string && request.resource.data.date.size() == 10
@@ -175,14 +292,24 @@ service cloud.firestore {
               || (request.resource.data.storagePath is string
                   && request.resource.data.storagePath.size() < 300
                   && (request.resource.data.storagePath.matches('^groups/' + gid + '/notes/.*$')
-                      || (gid == 'mgu-vmk-118' && request.resource.data.storagePath.matches('^notes/.*$')))));
+                      || (gid == 'mgu-vmk-118' && request.resource.data.storagePath.matches('^notes/.*$')))))
+          && (request.resource.data.teacher == null
+              || (request.resource.data.teacher is string && request.resource.data.teacher.size() < 200))
+          && (request.resource.data.sizeBytes == null
+              || (request.resource.data.sizeBytes is number && request.resource.data.sizeBytes >= 0))
+          && (request.resource.data.universityName == null
+              || (request.resource.data.universityName is string && request.resource.data.universityName.size() < 300))
+          && (request.resource.data.faculty == null
+              || (request.resource.data.faculty is string && request.resource.data.faculty.size() < 300));
         allow update, delete: if isGroupLeaderOrAdmin(gid);
       }
 
       match /lessonLinks/{linkId} {
         allow read: if isMember(gid);
         allow create: if isVerified() && isMember(gid)
-          && request.resource.data.keys().hasOnly(['subject', 'url', 'label', 'createdAt', 'lessonKey', 'date'])
+          && request.resource.data.keys().hasOnly(['subject', 'url', 'label', 'createdAt', 'lessonKey', 'date', 'teacher'])
+          && (request.resource.data.teacher == null
+              || (request.resource.data.teacher is string && request.resource.data.teacher.size() < 200))
           && request.resource.data.url is string
           && request.resource.data.url.size() > 5 && request.resource.data.url.size() < 500
           && (request.resource.data.subject == null
@@ -218,6 +345,38 @@ service cloud.firestore {
     // не читает — токен сверяется внутри правила создания members.
     match /invites/{gid} {
       allow read, write: if isGroupAdmin(gid);
+    }
+
+    /* ------------- Публичная библиотека материалов -------------
+       Публикуемые членами групп материалы (ранее — статический сайт
+       «Очевидно»). Читают published все, pending — автор и админ приложения. */
+    match /publicMaterials/{id} {
+      allow read: if resource.data.status == 'published'
+        || (isSignedIn() && (request.auth.uid == resource.data.authorId || isLegacyAdmin()));
+      allow create: if isVerified()
+        && request.resource.data.keys().hasOnly(['title', 'type', 'kind', 'subjectId', 'subjectName', 'universityName', 'faculty', 'teacher', 'tags', 'url', 'storagePath', 'cardsPath', 'testPath', 'cardsUrl', 'testUrl', 'cardsCount', 'testCount', 'authorId', 'authorName', 'sourceGroupId', 'status', 'searchText', 'downloads', 'createdAt', 'updatedAt'])
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.status in ['pending', 'published']
+        && (request.resource.data.status == 'pending' || isLegacyAdmin())
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() < 300
+        && request.resource.data.subjectName is string
+        && request.resource.data.subjectName.size() > 0 && request.resource.data.subjectName.size() < 200
+        && (request.resource.data.url == null
+            || (request.resource.data.url is string && request.resource.data.url.size() < 2000))
+        && (request.resource.data.storagePath == null
+            || (request.resource.data.storagePath is string
+                && request.resource.data.storagePath.size() < 300
+                && request.resource.data.storagePath.matches('^public/materials/' + request.auth.uid + '/.*$')));
+      allow update: if isLegacyAdmin()
+        || (isSignedIn() && request.auth.uid == resource.data.authorId
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['title', 'type', 'kind', 'subjectId', 'subjectName', 'universityName', 'faculty', 'teacher', 'tags', 'url', 'storagePath', 'cardsPath', 'testPath', 'cardsUrl', 'testUrl', 'cardsCount', 'testCount', 'searchText', 'updatedAt']))
+        || (isSignedIn() && resource.data.status == 'published'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads']));
+      allow delete: if isLegacyAdmin()
+        || (isSignedIn() && request.auth.uid == resource.data.authorId);
     }
 
     /* ------------- LEGACY: старая группа 118, переходный период -------------

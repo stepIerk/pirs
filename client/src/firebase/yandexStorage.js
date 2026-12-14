@@ -52,6 +52,39 @@ export async function uploadNoteFile(file, { groupId, idToken } = {}) {
 export const uploadToYandex = uploadNoteFile
 
 /**
+ * Загружает файл в публичный префикс библиотеки:
+ * public/materials/{uid}/... (pre-signed PUT, только подтверждённый email —
+ * проверяет presigner). Возвращает { key, publicUrl }.
+ */
+export async function uploadPublicFile(file, { idToken } = {}) {
+  if (!yandexReady) throw new Error('Хранилище не настроено (VITE_PRESIGNER_URL)')
+  if (!idToken) throw new Error('Требуется вход')
+  const contentType = file.type || 'application/octet-stream'
+  const { url, key, publicUrl } = await callPresigner({
+    action: 'put-public', idToken, fileName: file.name, contentType,
+  })
+  const upload = await fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': contentType },
+    body: file,
+  })
+  if (!upload.ok) throw new Error('Не удалось загрузить файл в хранилище')
+  // Файл должен читаться по прямой ссылке: ставим ACL public-read на объект.
+  // Бакет при этом остаётся приватным — открыты только файлы префикса public/.
+  const { url: aclUrl } = await callPresigner({ action: 'acl-public', key, idToken })
+  const acl = await fetch(aclUrl, { method: 'PUT', headers: { 'x-amz-acl': 'public-read' } })
+  if (!acl.ok) throw new Error('Файл загрузился, но хранилище не дало открыть публичный доступ к нему')
+  return { key, publicUrl }
+}
+
+/** Удаляет публичный файл библиотеки (автору или админу приложения). */
+export async function deletePublicFile(storagePath, { idToken } = {}) {
+  const { url } = await callPresigner({ action: 'delete-public', key: storagePath, idToken })
+  const del = await fetch(url, { method: 'DELETE' })
+  if (!del.ok) throw new Error('Не удалось удалить файл из хранилища')
+}
+
+/**
  * Удаляет файл из Yandex Object Storage. Доступно только админу/старосте
  * именно этой группы — функцию вызывает с Firebase ID-токеном, она
  * проверяет членство и роль и выдаёт pre-signed DELETE URL.
@@ -63,6 +96,14 @@ export async function deleteNoteFile(storagePath, { groupId, idToken } = {}) {
 }
 
 export const deleteFromYandex = deleteNoteFile
+
+/**
+ * Удаляет все файлы группы в хранилище (префикс groups/{groupId}/notes/).
+ * На сервере доступно только администратору группы. Возвращает { deleted }.
+ */
+export async function deleteGroupFiles({ groupId, idToken } = {}) {
+  return callPresigner({ action: 'delete-group-files', groupId, idToken })
+}
 
 /**
  * Просит серверную функцию разослать push участникам группы (FCM).

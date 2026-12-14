@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { doc, collection, addDoc, deleteDoc, setDoc, updateDoc,
-  getDoc, getDocs, query, where, orderBy, limit,
+  getDoc, getDocs, query, where, orderBy, limit, increment, arrayUnion,
   serverTimestamp, Timestamp, writeBatch,
 } from 'firebase/firestore'
+import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { db, auth } from './config'
 import {
   DEFAULT_KEEP_ALIVE, DEFAULT_CACHE_TTL, patchStore, patchStoreIfExists, patchStoresByPrefix,
@@ -304,6 +305,22 @@ const KEY = {
   attendanceHistory: (g, p) => `${g}:attendance:history:${p}`,
   roster: (g) => `${g}:roster`,
   members: (g) => `${g}:members`,
+  subjectFiles: (g, s) => `${g}:subjectFiles:${s}`,
+  materialFolders: (g) => `${g}:materialFolders`,
+}
+
+/* Лимит хранилища группы (будущие платные тарифы будут его двигать отсюда) */
+export const GROUP_STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024 // 1 ГБ
+
+/** Двигает счётчик занятого места группы (поле storageBytes на документе группы).
+    Атомарный increment на сервере; ошибка счётчика не должна ломать загрузку файла. */
+async function adjustStorage(gid, delta) {
+  if (!db || !gid || !delta) return
+  try {
+    await updateDoc(doc(db, 'groups', gid), { storageBytes: increment(delta) })
+  } catch (err) {
+    console.error('storage counter:', err)
+  }
 }
 
 const ATTENDANCE_HISTORY_PREFIX = (g) => `${g}:attendance:history:`
@@ -342,6 +359,655 @@ export function useSubjectLinks() {
     ? query(groupCol(groupId, 'lessonLinks'), where('lessonKey', '==', null), limit(HOT_LIMIT))
     : null), [groupId])
   return useLiveQuery(groupId ? KEY.linksMeta(groupId) : null, q, listFromSnap)
+}
+
+/** Файлы отдельной папки-предмета (страница предмета в материалах группы).
+    Один live-запрос на посещённый предмет, keep-alive после ухода со страницы. */
+export function useSubjectFiles(subject) {
+  const { groupId } = useGroup()
+  const q = useMemo(() => (db && groupId && subject
+    ? query(groupCol(groupId, 'subjectFiles'), where('subject', '==', subject), limit(100))
+    : null), [groupId, subject])
+  const rows = useLiveQuery(groupId && subject ? KEY.subjectFiles(groupId, subject) : null, q, listFromSnap)
+  return useMemo(
+    () => [...rows].sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)),
+    [rows],
+  )
+}
+
+/** Папки-предметы, созданные вручную (могут не быть в расписании). */
+export function useMaterialFolders() {
+  const { groupId } = useGroup()
+  const q = useMemo(() => (db && groupId
+    ? query(groupCol(groupId, 'materialFolders'), limit(100))
+    : null), [groupId])
+  return useLiveQuery(groupId ? KEY.materialFolders(groupId) : null, q, listFromSnap)
+}
+
+export async function addMaterialFolder(name, { groupId, authorEmail } = {}) {
+  const gid = resolveGid(groupId)
+  const ref = await addDoc(groupCol(gid, 'materialFolders'), {
+    name: name.trim(),
+    createdAt: serverTimestamp(), createdBy: authorEmail ?? null,
+  })
+  const folder = { id: ref.id, name: name.trim(), createdAt: null, createdBy: authorEmail ?? null }
+  patchStore(KEY.materialFolders(gid), (list) => [...(list ?? []), folder])
+  return ref
+}
+
+export async function deleteMaterialFolder(id, { groupId } = {}) {
+  const gid = resolveGid(groupId)
+  await deleteDoc(doc(db, 'groups', gid, 'materialFolders', id))
+  patchStore(KEY.materialFolders(gid), (list) => (list ?? []).filter((f) => f.id !== id))
+}
+
+/** Файл в папку-предмет (не привязан к уроку). */
+export async function addSubjectFile({ subject, title, url, storagePath, sizeBytes, teacher, universityName, faculty, authorEmail, groupId }) {
+  const gid = resolveGid(groupId)
+  const ref = await addDoc(groupCol(gid, 'subjectFiles'), {
+    subject, title, url,
+    storagePath: storagePath ?? null,
+    sizeBytes: sizeBytes ?? null,
+    teacher: teacher || null,
+    universityName: universityName || null, faculty: faculty || null,
+    createdAt: serverTimestamp(), createdBy: authorEmail ?? null,
+  })
+  const file = {
+    id: ref.id, subject, title, url,
+    storagePath: storagePath ?? null, sizeBytes: sizeBytes ?? null,
+    teacher: teacher || null, universityName: universityName || null, faculty: faculty || null,
+    createdAt: null, createdBy: authorEmail ?? null,
+  }
+  patchStoreIfExists(KEY.subjectFiles(gid, subject), (list) => [...(list ?? []), file])
+  adjustStorage(gid, sizeBytes || 0)
+  notifyGroupMembers({
+    groupId: gid, type: 'notes', title: `Новый материал: ${subject}`,
+    body: title, link: `/g/${gid}/materials/${encodeURIComponent(subject)}`,
+  })
+  return ref
+}
+
+export async function deleteSubjectFile(file) {
+  const gid = resolveGid(file.groupId)
+  await deleteDoc(doc(db, 'groups', gid, 'subjectFiles', file.id))
+  adjustStorage(gid, -(file.sizeBytes || 0))
+  patchStoreIfExists(KEY.subjectFiles(gid, file.subject), (list) => (list ?? []).filter((f) => f.id !== file.id))
+}
+
+/* ------------------------------------------------------------------ */
+/*  Публичная библиотека (publicMaterials)                            */
+/* ------------------------------------------------------------------ */
+
+/** Создаёт публичный материал. status ставит вызывающий код:
+    'published' — только админ приложения (правила это проверяют),
+    иначе 'pending' ждёт модерации. */
+export async function addPublicMaterial(data) {
+  const ref = await addDoc(collection(db, 'publicMaterials'), {
+    downloads: 0,
+    ...data,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  })
+  return ref
+}
+
+/* Короткий кэш списка библиотеки в памяти сессии: список → страница
+   материала → тренировка не должны перечитывать коллекцию каждый раз. */
+let publicListCache = null
+
+/** Разовый список опубликованных (без живой подписки — экономия чтений
+    и поиска по клавиатуре без сети: фильтр делается на клиенте). */
+export async function fetchPublicMaterials(force = false) {
+  if (!db) return []
+  if (!force && publicListCache && Date.now() - publicListCache.at < 60_000) {
+    return publicListCache.data
+  }
+  const snap = await getDocs(query(
+    collection(db, 'publicMaterials'),
+    where('status', '==', 'published'),
+    limit(100),
+  ))
+  const rows = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+  publicListCache = { at: Date.now(), data: rows }
+  return rows
+}
+
+export async function fetchPublicMaterial(id) {
+  if (!db || !id) return null
+  const snap = await getDoc(doc(db, 'publicMaterials', id))
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null
+}
+
+/** Публичные материалы по названию предмета — один разовый запрос на страницу предмета. */
+export async function fetchPublicForSubject(subjectName) {
+  if (!db || !subjectName) return []
+  const snap = await getDocs(query(
+    collection(db, 'publicMaterials'),
+    where('status', '==', 'published'),
+    where('subjectName', '==', subjectName),
+    limit(20),
+  ))
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+}
+
+/** Счётчик скачиваний: одно поле, редкие записи (только по кнопке скачивания). */
+export async function bumpPublicDownloads(id) {
+  if (!db || !id) return
+  try { await updateDoc(doc(db, 'publicMaterials', id), { downloads: increment(1) }) } catch { /* noop */ }
+}
+
+/* ------------------------- Модерация библиотеки ------------------------- */
+
+/** Очередь на проверку: только админ приложения (правила это разрешают читать). */
+export async function fetchPendingPublicMaterials(limitCount = 50) {
+  if (!db) return []
+  const snap = await getDocs(query(
+    collection(db, 'publicMaterials'),
+    where('status', '==', 'pending'),
+    orderBy('createdAt', 'asc'),
+    limit(limitCount),
+  ))
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+}
+
+export async function setPublicMaterialStatus(id, status) {
+  if (!db || !id) return
+  await updateDoc(doc(db, 'publicMaterials', id), { status, updatedAt: serverTimestamp() })
+  publicListCache = null
+}
+
+export async function deletePublicMaterialDoc(id) {
+  if (!db || !id) return
+  await deleteDoc(doc(db, 'publicMaterials', id))
+  publicListCache = null
+}
+
+/* ------------------------------------------------------------------ */
+/*  Учебный прогресс: карточки, тесты, активность, чтение             */
+/*                                                                     */
+/*  Серверная модель (синхронизация между устройствами одного          */
+/*  аккаунта):                                                         */
+/*    users/{uid}/cardProgress/{materialKey}__{cardId}                 */
+/*      { materialId, cardId, status: 'learned'|'forgot', updatedAt }  */
+/*    users/{uid}/testProgress/{materialKey}                           */
+/*      { materialId, attempts[≤20], best*, last*, lastDate, updatedAt }*/
+/*    users/{uid}/activity/main  { days: ['YYYY-MM-DD', …], updatedAt }*/
+/*    users/{uid}/readingProgress/{materialKey}                        */
+/*      { materialId, pct, headingId, headingText, page, pages }       */
+/*  Чтения — разовые (getDocs/getDoc) при открытии тренировки/материала */
+/*  с кэшем в памяти сессии; записи — по одному документу на действие. */
+/*  Без входа (uid=null) тот же интерфейс работает на localStorage    */
+/*  гостя — прогресс не теряется в рамках этого браузера.              */
+/* ------------------------------------------------------------------ */
+
+export const CARD_STATUS_LEARNED = 'learned'
+export const CARD_STATUS_FORGOT = 'forgot'
+const CARD_STATUSES = new Set([CARD_STATUS_LEARNED, CARD_STATUS_FORGOT])
+
+/** Ключ материала для id документов прогресса (id Firestore не любят
+    разделители вида «group:gid:fileId» — приводим к безопасному виду). */
+export function studyKey(materialId) {
+  return String(materialId ?? '').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 120)
+}
+
+const GUEST_KEYS = {
+  cards: 'pirs:card-progress:v1',
+  tests: 'pirs:test-progress:v1',
+  activity: 'pirs:activity-days:v1',
+  reading: 'pirs:reading-progress:v1',
+}
+
+function readGuest(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeGuest(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* квота/приватный режим */ }
+}
+
+const studyCache = {
+  cardsByMaterial: new Map(), // `${uid}:${materialId}` -> { cardId: status }
+  allCards: new Map(), // uid|'guest' -> [{ materialId, cardId, status }]
+  tests: new Map(), // `${uid}:${materialId}` -> progress | null
+  activity: new Map(), // uid|'guest' -> string[]
+  reading: new Map(), // `${uid}:${materialId}` -> progress | null
+}
+
+function serverUid(uid) {
+  return db && uid ? uid : null
+}
+
+/** Статусы карточек одного материала: { [cardId]: 'learned'|'forgot' }. */
+export async function fetchCardProgress(uid, materialId) {
+  if (!materialId) return {}
+  const cacheKey = `${uid ?? 'guest'}:${materialId}`
+  const cached = studyCache.cardsByMaterial.get(cacheKey)
+  if (cached) return { ...cached }
+  const suid = serverUid(uid)
+  let result = {}
+  if (suid) {
+    try {
+      const snap = await getDocs(query(
+        collection(db, 'users', suid, 'cardProgress'),
+        where('materialId', '==', materialId),
+        limit(1000),
+      ))
+      for (const d of snap.docs) {
+        const data = d.data()
+        if (CARD_STATUSES.has(data.status) && data.cardId) result[data.cardId] = data.status
+      }
+    } catch (err) {
+      console.error('cardProgress load:', err)
+    }
+  } else {
+    const all = readGuest(GUEST_KEYS.cards, {})
+    result = { ...(all[materialId] ?? {}) }
+  }
+  studyCache.cardsByMaterial.set(cacheKey, result)
+  return { ...result }
+}
+
+/** Отметка карточки. Оптимистично обновляет кэш сессии и пишет документ
+    (офлайн-запись подхватит persistentLocalCache SDK). */
+export function setCardStatus(uid, materialId, cardId, status) {
+  if (!materialId || !cardId || !CARD_STATUSES.has(status)) return Promise.resolve()
+  const cacheKey = `${uid ?? 'guest'}:${materialId}`
+  const cached = studyCache.cardsByMaterial.get(cacheKey)
+  if (cached) cached[cardId] = status
+  studyCache.allCards.delete(uid ?? 'guest')
+  const suid = serverUid(uid)
+  if (!suid) {
+    const all = readGuest(GUEST_KEYS.cards, {})
+    all[materialId] = { ...(all[materialId] ?? {}), [cardId]: status }
+    writeGuest(GUEST_KEYS.cards, all)
+    return Promise.resolve()
+  }
+  const ref = doc(db, 'users', suid, 'cardProgress', `${studyKey(materialId)}__${studyKey(cardId)}`)
+  return setDoc(ref, {
+    materialId: String(materialId).slice(0, 200),
+    cardId: String(cardId).slice(0, 100),
+    status,
+    updatedAt: serverTimestamp(),
+  }, { merge: true }).catch((err) => console.error('cardProgress save:', err))
+}
+
+/** Все отметки карточек пользователя (для ежедневной тренировки по всей библиотеке). */
+export async function fetchAllCardProgress(uid) {
+  const cacheKey = uid ?? 'guest'
+  const cached = studyCache.allCards.get(cacheKey)
+  if (cached) return [...cached]
+  const suid = serverUid(uid)
+  let records = []
+  if (suid) {
+    try {
+      const snap = await getDocs(query(collection(db, 'users', suid, 'cardProgress'), limit(1000)))
+      records = snap.docs
+        .map((d) => d.data())
+        .filter((r) => r && CARD_STATUSES.has(r.status) && r.materialId && r.cardId)
+        .map((r) => ({ materialId: r.materialId, cardId: r.cardId, status: r.status }))
+    } catch (err) {
+      console.error('cardProgress load all:', err)
+    }
+  } else {
+    const all = readGuest(GUEST_KEYS.cards, {})
+    for (const [materialId, byCard] of Object.entries(all)) {
+      for (const [cardId, status] of Object.entries(byCard ?? {})) {
+        if (CARD_STATUSES.has(status)) records.push({ materialId, cardId, status })
+      }
+    }
+  }
+  studyCache.allCards.set(cacheKey, records)
+  return [...records]
+}
+
+function normalizeTestProgress(raw) {
+  if (!raw || !Array.isArray(raw.attempts) || raw.attempts.length === 0) return null
+  const attempts = raw.attempts.filter((a) => a && typeof a.correct === 'number' && typeof a.total === 'number')
+  if (!attempts.length) return null
+  const best = attempts.reduce((acc, item) => {
+    if (!acc) return item
+    const accRatio = acc.correct / (acc.total || 1)
+    const itemRatio = item.correct / (item.total || 1)
+    if (itemRatio > accRatio || (itemRatio === accRatio && item.correct > acc.correct)) return item
+    return acc
+  }, null)
+  const last = attempts[attempts.length - 1]
+  return {
+    attempts,
+    bestCorrect: best.correct, bestTotal: best.total,
+    lastCorrect: last.correct, lastTotal: last.total, lastDate: last.date,
+  }
+}
+
+/** Статистика теста по материалу (попытки, лучший/последний результат) или null. */
+export async function fetchTestProgress(uid, materialId) {
+  if (!materialId) return null
+  const cacheKey = `${uid ?? 'guest'}:${materialId}`
+  if (studyCache.tests.has(cacheKey)) return studyCache.tests.get(cacheKey)
+  const suid = serverUid(uid)
+  let result = null
+  if (suid) {
+    try {
+      const snap = await getDoc(doc(db, 'users', suid, 'testProgress', studyKey(materialId)))
+      result = snap.exists() ? normalizeTestProgress(snap.data()) : null
+    } catch (err) {
+      console.error('testProgress load:', err)
+    }
+  } else {
+    const all = readGuest(GUEST_KEYS.tests, {})
+    result = normalizeTestProgress(all[materialId])
+  }
+  studyCache.tests.set(cacheKey, result)
+  return result
+}
+
+/** Записывает попытку теста и возвращает обновлённую статистику. */
+export async function saveTestAttempt(uid, materialId, correct, total) {
+  const cacheKey = `${uid ?? 'guest'}:${materialId}`
+  const current = studyCache.tests.has(cacheKey)
+    ? studyCache.tests.get(cacheKey)
+    : await fetchTestProgress(uid, materialId)
+  const attempts = [...(current?.attempts ?? []), { date: new Date().toISOString(), correct, total }].slice(-20)
+  const normalized = normalizeTestProgress({ attempts })
+  studyCache.tests.set(cacheKey, normalized)
+  const suid = serverUid(uid)
+  if (!suid) {
+    const all = readGuest(GUEST_KEYS.tests, {})
+    all[materialId] = { attempts }
+    writeGuest(GUEST_KEYS.tests, all)
+    return normalized
+  }
+  try {
+    await setDoc(doc(db, 'users', suid, 'testProgress', studyKey(materialId)), {
+      materialId: String(materialId).slice(0, 200),
+      attempts,
+      bestCorrect: normalized.bestCorrect, bestTotal: normalized.bestTotal,
+      lastCorrect: normalized.lastCorrect, lastTotal: normalized.lastTotal,
+      lastDate: normalized.lastDate,
+      updatedAt: serverTimestamp(),
+    }, { merge: true })
+  } catch (err) {
+    console.error('testProgress save:', err)
+  }
+  return normalized
+}
+
+/** Локальный календарный ключ даты `YYYY-MM-DD` (не UTC — день пользователя). */
+export function studyDayKey(date = new Date()) {
+  const pad = (v) => String(v).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Дни тренировок пользователя (для серии/streak). */
+export async function fetchActivityDays(uid) {
+  const cacheKey = uid ?? 'guest'
+  const cached = studyCache.activity.get(cacheKey)
+  if (cached) return [...cached]
+  const suid = serverUid(uid)
+  let days = []
+  if (suid) {
+    try {
+      const snap = await getDoc(doc(db, 'users', suid, 'activity', 'main'))
+      const raw = snap.exists() ? snap.data().days : []
+      days = Array.isArray(raw) ? raw.filter((d) => typeof d === 'string' && DAY_KEY_RE.test(d)) : []
+    } catch (err) {
+      console.error('activity load:', err)
+    }
+    // Дни из уже записанных отметок (updatedAt сервера не храним — добираем
+    // только локальный кэш предыдущей загрузки).
+  } else {
+    const raw = readGuest(GUEST_KEYS.activity, [])
+    days = Array.isArray(raw) ? raw.filter((d) => typeof d === 'string' && DAY_KEY_RE.test(d)) : []
+  }
+  days = [...new Set(days)].sort()
+  studyCache.activity.set(cacheKey, days)
+  return [...days]
+}
+
+/** Отмечает сегодня днём тренировки (идемпотентно через arrayUnion). */
+export async function recordActivityDay(uid) {
+  const today = studyDayKey()
+  const cacheKey = uid ?? 'guest'
+  const cached = studyCache.activity.get(cacheKey)
+  if (cached && !cached.includes(today)) cached.push(today)
+  const suid = serverUid(uid)
+  if (!suid) {
+    const raw = readGuest(GUEST_KEYS.activity, [])
+    const days = [...new Set([...(Array.isArray(raw) ? raw : []), today])].sort()
+    writeGuest(GUEST_KEYS.activity, days)
+    studyCache.activity.set(cacheKey, days)
+    return days
+  }
+  try {
+    const known = cached ?? await fetchActivityDays(uid)
+    if (known.length > 380) {
+      const trimmed = [...new Set([...known, today])].sort().slice(-380)
+      await setDoc(doc(db, 'users', suid, 'activity', 'main'), {
+        days: trimmed, updatedAt: serverTimestamp(),
+      }, { merge: true })
+      studyCache.activity.set(cacheKey, trimmed)
+    } else {
+      await setDoc(doc(db, 'users', suid, 'activity', 'main'), {
+        days: arrayUnion(today), updatedAt: serverTimestamp(),
+      }, { merge: true })
+    }
+  } catch (err) {
+    console.error('activity save:', err)
+  }
+  return studyCache.activity.get(cacheKey) ?? [today]
+}
+
+function normalizeReading(raw) {
+  if (!raw) return null
+  const pct = Math.min(100, Math.max(0, Math.round(Number(raw.pct) || 0)))
+  const page = Number.isInteger(raw.page) && raw.page > 0 ? raw.page : null
+  if (pct < 1 && !(page && page > 1)) return null
+  return {
+    pct,
+    headingId: typeof raw.headingId === 'string' && raw.headingId ? raw.headingId : null,
+    headingText: typeof raw.headingText === 'string' && raw.headingText ? raw.headingText : null,
+    page,
+    pages: Number.isInteger(raw.pages) && raw.pages > 0 ? raw.pages : null,
+  }
+}
+
+/** Позиция чтения материала или null, если ещё не начинали. */
+export async function fetchReadingProgress(uid, materialId) {
+  if (!materialId) return null
+  const cacheKey = `${uid ?? 'guest'}:${materialId}`
+  if (studyCache.reading.has(cacheKey)) return studyCache.reading.get(cacheKey)
+  const suid = serverUid(uid)
+  let result = null
+  if (suid) {
+    try {
+      const snap = await getDoc(doc(db, 'users', suid, 'readingProgress', studyKey(materialId)))
+      result = snap.exists() ? normalizeReading(snap.data()) : null
+    } catch (err) {
+      console.error('readingProgress load:', err)
+    }
+  } else {
+    const all = readGuest(GUEST_KEYS.reading, {})
+    result = normalizeReading(all[materialId])
+  }
+  studyCache.reading.set(cacheKey, result)
+  return result
+}
+
+/** Сохраняет позицию чтения (вызывающий код дебаунсит вызовы). */
+export function saveReadingProgress(uid, materialId, patch) {
+  if (!materialId || !patch) return Promise.resolve()
+  const cacheKey = `${uid ?? 'guest'}:${materialId}`
+  const prev = studyCache.reading.get(cacheKey) ?? null
+  const next = normalizeReading({
+    pct: prev?.pct ?? 0, headingId: prev?.headingId ?? null,
+    headingText: prev?.headingText ?? null, page: prev?.page ?? null,
+    pages: prev?.pages ?? null, ...patch,
+  })
+  studyCache.reading.set(cacheKey, next)
+  const suid = serverUid(uid)
+  if (!suid) {
+    const all = readGuest(GUEST_KEYS.reading, {})
+    all[materialId] = { ...(all[materialId] ?? {}), ...patch }
+    writeGuest(GUEST_KEYS.reading, all)
+    return Promise.resolve()
+  }
+  return setDoc(doc(db, 'users', suid, 'readingProgress', studyKey(materialId)), {
+    materialId: String(materialId).slice(0, 200),
+    pct: Math.min(100, Math.max(0, Math.round(Number(patch.pct) || 0))),
+    headingId: patch.headingId ?? prev?.headingId ?? null,
+    headingText: patch.headingText ?? prev?.headingText ?? null,
+    page: Number.isInteger(patch.page) && patch.page > 0 ? patch.page : (prev?.page ?? null),
+    pages: Number.isInteger(patch.pages) && patch.pages > 0 ? patch.pages : (prev?.pages ?? null),
+    updatedAt: serverTimestamp(),
+  }, { merge: true }).catch((err) => console.error('readingProgress save:', err))
+}
+
+/** Документ группового файла (папка предмета или конспект урока) для
+    страниц карточек/тестов группы. Сначала папки, затем конспекты. */
+export async function getGroupFile(gid, fileId) {
+  if (!db || !gid || !fileId) return null
+  const fromFolder = await getDoc(doc(db, 'groups', gid, 'subjectFiles', fileId)).catch(() => null)
+  if (fromFolder?.exists()) return { id: fromFolder.id, srcKind: 'file', ...fromFolder.data() }
+  const fromNote = await getDoc(doc(db, 'groups', gid, 'notes', fileId)).catch(() => null)
+  if (fromNote?.exists()) return { id: fromNote.id, srcKind: 'note', ...fromNote.data() }
+  return null
+}
+
+/* ------------------------------------------------------------------ */
+/*  Удаление аккаунта и группы (необратимо, только с подтверждением)  */
+/* ------------------------------------------------------------------ */
+
+/** Удаляет все документы коллекции пачками по 450 (лимит батча — 500). */
+async function deleteCollectionInBatches(colRef) {
+  const snap = await getDocs(colRef)
+  let deleted = 0
+  for (let i = 0; i < snap.docs.length; i += 450) {
+    const batch = writeBatch(db)
+    for (const d of snap.docs.slice(i, i + 450)) batch.delete(d.ref)
+    await batch.commit()
+    deleted += Math.min(450, snap.docs.length - i)
+  }
+  return deleted
+}
+
+const GROUP_SUBCOLLECTIONS = [
+  'members', 'schedule', 'dayOverrides', 'roster', 'materialFolders',
+  'subjectFiles', 'notes', 'lessonLinks', 'homework', 'attendance',
+]
+
+/**
+ * Полностью удаляет группу: файлы в хранилище (префикс группы, только
+ * админ — проверяет presigner), все подколлекции, зеркала членств у
+ * участников, инвайт и резервацию slug; документ группы — последним.
+ * Файлы сбойно чистить не блокируем: приватные объекты без группы —
+ * недоступные сироты, а не повод держать живую группу.
+ */
+export async function deleteGroup(groupId, { idToken } = {}) {
+  const gid = resolveGid(groupId)
+  if (!db || !gid) throw new Error('Группа не найдена')
+
+  let filesDeleted = null
+  if (idToken) {
+    try {
+      const { deleteGroupFiles } = await import('./yandexStorage')
+      const result = await deleteGroupFiles({ groupId: gid, idToken })
+      filesDeleted = result?.deleted ?? null
+    } catch (err) {
+      console.error('deleteGroupFiles:', err)
+    }
+  }
+
+  const membersSnap = await getDocs(groupCol(gid, 'members'))
+
+  for (const name of GROUP_SUBCOLLECTIONS) {
+    await deleteCollectionInBatches(groupCol(gid, name))
+  }
+
+  // Зеркала членств у всех участников.
+  const memberUids = membersSnap.docs.map((d) => d.id)
+  for (let i = 0; i < memberUids.length; i += 450) {
+    const batch = writeBatch(db)
+    for (const uid of memberUids.slice(i, i + 450)) {
+      batch.delete(doc(db, 'users', uid, 'memberships', gid))
+    }
+    await batch.commit()
+  }
+
+  await deleteDoc(doc(db, 'invites', gid)).catch((err) => console.error('delete invite:', err))
+  await deleteDoc(doc(db, 'slugs', gid)).catch((err) => console.error('delete slug:', err))
+
+  await deleteDoc(doc(db, 'groups', gid))
+  publicListCache = null
+  return { filesDeleted, members: memberUids.length }
+}
+
+/**
+ * Безвозвратно удаляет аккаунт текущего пользователя:
+ * переавторизация по паролю → публичные материалы с файлами → членство
+ * во всех группах → весь прогресс/уведомления/устройства → профиль →
+ * сам Auth-пользователь. Идемпотентно на случай сбоя посередине:
+ * повторный запуск с тем же паролем доделывает остаток.
+ */
+export async function deleteAccount({ password } = {}) {
+  const currentUser = auth?.currentUser
+  if (!db || !currentUser) throw new Error('Требуется вход')
+  if (!password) throw new Error('Укажите пароль для подтверждения')
+  await reauthenticateWithCredential(
+    currentUser,
+    EmailAuthProvider.credential(currentUser.email, password),
+  )
+  const uid = currentUser.uid
+  const idToken = await currentUser.getIdToken()
+
+  // Свои публичные материалы: файлы из хранилища + документы.
+  try {
+    const snap = await getDocs(query(
+      collection(db, 'publicMaterials'), where('authorId', '==', uid), limit(100),
+    ))
+    if (snap.docs.length) {
+      try {
+        const { deletePublicFile } = await import('./yandexStorage')
+        for (const d of snap.docs) {
+          const storagePath = d.data().storagePath
+          if (storagePath) {
+            await deletePublicFile(storagePath, { idToken }).catch((err) => console.error('delete public file:', err))
+          }
+        }
+      } catch (err) {
+        console.error('public files cleanup:', err)
+      }
+      const batch = writeBatch(db)
+      snap.docs.forEach((d) => batch.delete(d.ref))
+      await batch.commit()
+      publicListCache = null
+    }
+  } catch (err) {
+    console.error('public materials cleanup:', err)
+  }
+
+  // Членство во всех группах (свой документ участника удаляет владелец).
+  const membershipsSnap = await getDocs(collection(db, 'users', uid, 'memberships'))
+  for (const m of membershipsSnap.docs) {
+    await deleteDoc(doc(db, 'groups', m.id, 'members', uid))
+      .catch((err) => console.error(`member cleanup ${m.id}:`, err))
+  }
+
+  // Собственные подколлекции пользователя.
+  for (const name of ['cardProgress', 'testProgress', 'activity', 'readingProgress', 'notifications', 'devices', 'memberships']) {
+    await deleteCollectionInBatches(collection(db, 'users', uid, name))
+      .catch((err) => console.error(`user subcollection ${name}:`, err))
+  }
+
+  await deleteDoc(doc(db, 'users', uid))
+  await currentUser.delete()
 }
 
 /** Живой список участников группы (для админки). */
@@ -553,17 +1219,22 @@ export async function deleteDayOverride(isoDate) {
 /*  Запись: конспекты                                                  */
 /* ------------------------------------------------------------------ */
 
-export async function addNote({ lessonKey, date, subject, title, url, storagePath, authorEmail, groupId }) {
+export async function addNote({ lessonKey, date, subject, title, url, storagePath, authorEmail, groupId, teacher = null, sizeBytes = null, universityName = null, faculty = null }) {
   const gid = resolveGid(groupId)
   const ref = await addDoc(groupCol(gid, 'notes'), {
     lessonKey, date, subject, title, url,
     storagePath: storagePath ?? null,
+    teacher: teacher || null, sizeBytes: sizeBytes ?? null,
+    universityName: universityName || null, faculty: faculty || null,
     createdAt: serverTimestamp(), createdBy: authorEmail ?? null,
   })
   const note = {
     id: ref.id, lessonKey, date, subject, title, url,
     storagePath: storagePath ?? null, createdAt: null, createdBy: authorEmail ?? null,
+    teacher: teacher || null, sizeBytes: sizeBytes ?? null,
+    universityName: universityName || null, faculty: faculty || null,
   }
+  adjustStorage(gid, sizeBytes || 0)
   if (inHotWindow(date)) patchStore(KEY.notesHot(gid), (list) => [...(list ?? []), note])
   else patchColdDayList(gid, date, 'notes', (list) => [...(list ?? []), note])
   patchStoreIfExists(KEY.lessonNotes(gid, lessonKey, date), (list) => [...(list ?? []), note])
@@ -577,6 +1248,7 @@ export async function addNote({ lessonKey, date, subject, title, url, storagePat
 export async function deleteNote(note) {
   const gid = resolveGid(note.groupId)
   await deleteDoc(doc(db, 'groups', gid, 'notes', note.id))
+  adjustStorage(gid, -(note.sizeBytes || 0))
   const withoutNote = (list) => (list ?? []).filter((n) => n.id !== note.id)
   if (inHotWindow(note.date)) patchStore(KEY.notesHot(gid), (list) => withoutNote(list))
   else patchColdDayList(gid, note.date, 'notes', withoutNote)
@@ -587,7 +1259,7 @@ export async function deleteNote(note) {
 /*  Запись: ссылки                                                     */
 /* ------------------------------------------------------------------ */
 
-export async function addLessonLink({ subject, lessonKey, date, url, label, groupId }) {
+export async function addLessonLink({ subject, lessonKey, date, url, label, groupId, teacher = null }) {
   const gid = resolveGid(groupId)
   const ref = await addDoc(groupCol(gid, 'lessonLinks'), {
     subject,
@@ -595,11 +1267,13 @@ export async function addLessonLink({ subject, lessonKey, date, url, label, grou
     date: lessonKey ? (date ?? null) : null,
     url,
     label: label || url,
+    teacher: teacher || null,
     createdAt: serverTimestamp(),
   })
   const link = {
     id: ref.id, subject, lessonKey: lessonKey ?? null,
     date: lessonKey ? (date ?? null) : null, url, label: label || url, createdAt: null,
+    teacher: teacher || null,
   }
   if (!link.lessonKey) {
     patchStore(KEY.linksMeta(gid), (list) => [...(list ?? []), link])

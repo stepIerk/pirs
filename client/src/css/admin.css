@@ -53,6 +53,21 @@
 .admin-card h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: -0.02em; }
 .admin-card h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); }
 
+/* Опасные зоны (удаление группы/аккаунта): красная рамка и мягкая подложка */
+.danger-card {
+  border-color: var(--red-line);
+  background: color-mix(in srgb, var(--red-soft) 55%, var(--surface));
+}
+
+.danger-card h2 { display: flex; align-items: center; gap: 8px; color: var(--red-on); }
+
+.danger-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 420px;
+}
+
 
 .admin-form { display: flex; flex-direction: column; gap: 10px; }
 

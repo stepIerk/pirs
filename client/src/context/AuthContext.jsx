@@ -50,7 +50,7 @@ export function AuthProvider({ children }) {
   }, [refreshMemberships])
 
   const value = useMemo(
-    () => ({ user, profile, memberships, isAdmin, isLeader, loading, firebaseReady, refreshMemberships }),
+    () => ({ user, profile, memberships, isAdmin, isLegacyAdmin: isAdmin, isLeader, loading, firebaseReady, refreshMemberships }),
     [user, profile, memberships, isAdmin, isLeader, loading, refreshMemberships],
   )
 
