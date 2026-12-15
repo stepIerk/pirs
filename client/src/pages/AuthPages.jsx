@@ -11,6 +11,8 @@ import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { useAuth } from '../context/AuthContext'
 import { signInUser, signUpUser, resetPassword, sendVerificationEmail } from '../firebase/auth'
 import { db } from '../firebase/config'
+import { dropStaleMembership } from '../firebase/data'
+import { deadGroups, markGroupDead, clearLastGroupId } from '../utils/deadGroups'
 import {
   COURSE_LEVELS, createGroup, fetchGroupMeta, joinGroupByInvite, inviteLink, bootstrapLegacyGroupForUser,
 } from '../firebase/groups'
@@ -57,6 +59,11 @@ function parseInviteInput(text) {
 
 /* ------------------------------- Корень: лендинг / мои группы ------------------------------- */
 
+/* Группы, чьи зеркала членства уже пробовали подчистить на этом экране:
+   без списка getDocs+удаление могли бы крутиться вечно, если сеть/правила
+   не дают удалить зеркало (маяк в localStorage всё равно запасает RootGate). */
+const attemptedDead = new Set()
+
 export function RootGate() {
   const { user, profile, memberships, loading, firebaseReady, isAdmin: isLegacyAdmin, refreshMemberships } = useAuth()
   const navigate = useNavigate()
@@ -70,26 +77,51 @@ export function RootGate() {
     if (!db || !memberships.length) return
     let cancelled = false
     Promise.all(memberships.map(async (m) => {
-      const meta = await fetchGroupMeta(m.groupId).catch(() => null)
-      return [m.groupId, meta]
+      try {
+        // null — группы точно нет; undefined — сеть молчит, не считаем удалённой.
+        return [m.groupId, await fetchGroupMeta(m.groupId)]
+      } catch {
+        return [m.groupId, undefined]
+      }
     })).then((pairs) => {
-      if (!cancelled) setGroupsMeta(Object.fromEntries(pairs))
+      if (cancelled) return
+      setGroupsMeta(Object.fromEntries(pairs))
+      // Самоочистка: зеркало членства в удалённую группу подчищаем сразу,
+      // чтобы RootGate больше не предлагал мёртвый адрес (петля после
+      // удаления группы). Повторно в сессии не трогаем — см. attemptedDead.
+      const deadNow = pairs
+        .filter(([, meta]) => meta === null)
+        .map(([gid]) => gid)
+        .filter((gid) => !attemptedDead.has(gid))
+      if (!deadNow.length || !user) return
+      deadNow.forEach((gid) => {
+        attemptedDead.add(gid)
+        markGroupDead(gid)
+        clearLastGroupId(gid)
+      })
+      Promise.all(deadNow.map((gid) => dropStaleMembership(gid)))
+        .then(() => refreshMemberships(user.uid))
+        .catch(() => { /* маяк спасёт даже без очистки зеркала */ })
     })
     return () => { cancelled = true }
-  }, [memberships])
+  }, [memberships, user, refreshMemberships])
 
   // Сразу в группу, без экрана «Мои группы»: единственная группа — в неё,
-  // несколько — в последнюю посещённую (запоминается в GroupLayout).
-  // Экран выбора остаётся только без групп или с несколькими известными.
+  // несколько — в последнюю посещённую (запоминается в GroupGuard).
+  // Мёртвые (удалённые) группы пропускаются: иначе автопереход снова и
+  // снова ведёт в несуществующий адрес. Экран выбора остаётся без групп
+  // или с несколькими известными живыми.
   useEffect(() => {
     if (loading || !user || !memberships.length) return undefined
     let last = null
     try { last = localStorage.getItem('lastGroupId') } catch { /* noop */ }
-    const target = memberships.find((m) => m.groupId === last)?.groupId
-      ?? (memberships.length === 1 ? memberships[0].groupId : null)
+    const dead = deadGroups()
+    const alive = memberships.filter((m) => !dead.has(m.groupId) && groupsMeta[m.groupId] !== null)
+    const target = alive.find((m) => m.groupId === last)?.groupId
+      ?? (alive.length === 1 ? alive[0].groupId : null)
     if (target) navigate(`/g/${target}`, { replace: true })
     return undefined
-  }, [loading, user, memberships, navigate])
+  }, [loading, user, memberships, groupsMeta, navigate])
 
   if (loading) return <LoadingScreen />
 
@@ -149,6 +181,13 @@ export function RootGate() {
     )
   }
 
+  // Мёртвые зеркала членства не показываем: строка вела в несуществующую
+  // группу. Meta === null — подтверждено, что группы нет; undefined — мета
+  // ещё грузится, строку оставляем.
+  const visibleGroups = memberships.filter(
+    (m) => !deadGroups().has(m.groupId) && groupsMeta[m.groupId] !== null,
+  )
+
   return (
     <div className="auth-page">
       <AuthBg />
@@ -171,11 +210,11 @@ export function RootGate() {
           )}
 
           <h2 className="groups-section-title">Мои группы</h2>
-          {memberships.length === 0 ? (
+          {visibleGroups.length === 0 ? (
             <p className="muted">Групп пока нет</p>
           ) : (
             <div className="groups-list">
-              {memberships.map((m) => {
+              {visibleGroups.map((m) => {
                 const meta = groupsMeta[m.groupId]
                 return (
                   <button

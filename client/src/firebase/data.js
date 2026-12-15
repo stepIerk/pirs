@@ -39,6 +39,7 @@ function resolveGid(explicit) {
 }
 
 const groupCol = (gid, name) => collection(db, 'groups', gid, name)
+const groupDocRef = (gid, name, id) => doc(db, 'groups', gid, name, id)
 
 /* ------------------------------------------------------------------ */
 /*  Уведомления (лента): fan-out при событиях внутри группы            */
@@ -899,20 +900,49 @@ async function deleteCollectionInBatches(colRef) {
 }
 
 const GROUP_SUBCOLLECTIONS = [
-  'members', 'schedule', 'dayOverrides', 'roster', 'materialFolders',
+  'schedule', 'dayOverrides', 'roster', 'materialFolders',
   'subjectFiles', 'notes', 'lessonLinks', 'homework', 'attendance',
 ]
 
 /**
- * Полностью удаляет группу: файлы в хранилище (префикс группы, только
- * админ — проверяет presigner), все подколлекции, зеркала членств у
- * участников, инвайт и резервацию slug; документ группы — последним.
- * Файлы сбойно чистить не блокируем: приватные объекты без группы —
- * недоступные сироты, а не повод держать живую группу.
+ * Удаляет своё зеркало членства в группе (best-effort). Нужно, когда
+ * группа удалена или пользователь исключён, а зеркало осталось: с ним
+ * RootGate снова и снова автопереходит в мёртвый адрес. Правило разрешает
+ * удаление зеркала самим владельцем, поэтому работает и после смерти
+ * документа группы. false — не удалось (сеть/правила), маяк всё равно спасёт.
+ */
+export async function dropStaleMembership(groupId) {
+  const uid = auth?.currentUser?.uid
+  if (!db || !uid || !groupId) return false
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'memberships', groupId))
+    return true
+  } catch (err) {
+    console.error('dropStaleMembership:', err)
+    return false
+  }
+}
+
+/**
+ * Полностью удаляет группу. Порядок продикован правилами Firestore:
+ * зеркала членств, инвайт, slug и документ группы умеют удалять только
+ * пока существует членство админа (isGroupAdmin → exists members/{uid}),
+ * а чужие members/{uid} удаляет админ только пока сам состоит в группе.
+ * Отсюда последовательность:
+ *   1) файлы в хранилище (best-effort — сироты недоступны без группы);
+ *   2) зеркала членств у ВСЕХ участников (нужен живой isGroupAdmin);
+ *   3) инвайт и slug (те же правила);
+ *   4) чужие members/{uid} — документ админа НЕ трогаем;
+ *   5) остальные подколлекции;
+ *   6) документ группы (isGroupAdmin всё ещё жив);
+ *   7) собственный member-документ админа (правило самоудаления).
+ * Сбой зеркала не срывает удаление: осиротевшие зеркала подчищает
+ * клиент (маяк deadGroups + GroupGuard/RootGate).
  */
 export async function deleteGroup(groupId, { idToken } = {}) {
   const gid = resolveGid(groupId)
-  if (!db || !gid) throw new Error('Группа не найдена')
+  const myUid = auth?.currentUser?.uid
+  if (!db || !gid || !myUid) throw new Error('Группа не найдена')
 
   let filesDeleted = null
   if (idToken) {
@@ -926,25 +956,50 @@ export async function deleteGroup(groupId, { idToken } = {}) {
   }
 
   const membersSnap = await getDocs(groupCol(gid, 'members'))
+  const memberUids = membersSnap.docs.map((d) => d.id)
+  const otherUids = memberUids.filter((u) => u !== myUid)
 
-  for (const name of GROUP_SUBCOLLECTIONS) {
-    await deleteCollectionInBatches(groupCol(gid, name))
+  // 2. Зеркала членств — пока members и группа существуют (isGroupAdmin).
+  for (let i = 0; i < memberUids.length; i += 450) {
+    const slice = memberUids.slice(i, i + 450)
+    const batch = writeBatch(db)
+    for (const uid of slice) batch.delete(doc(db, 'users', uid, 'memberships', gid))
+    try {
+      await batch.commit()
+    } catch (err) {
+      console.error('membership mirrors batch:', err)
+      for (const uid of slice) {
+        await deleteDoc(doc(db, 'users', uid, 'memberships', gid))
+          .catch((e) => console.error(`mirror ${uid}:`, e))
+      }
+    }
   }
 
-  // Зеркала членств у всех участников.
-  const memberUids = membersSnap.docs.map((d) => d.id)
-  for (let i = 0; i < memberUids.length; i += 450) {
+  // 3. Инвайт и slug — тоже под isGroupAdmin, т.е. до удаления members.
+  await deleteDoc(doc(db, 'invites', gid)).catch((err) => console.error('delete invite:', err))
+  await deleteDoc(doc(db, 'slugs', gid)).catch((err) => console.error('delete slug:', err))
+
+  // 4. Чужие членства — админ удаляет, пока сам состоит в группе.
+  for (let i = 0; i < otherUids.length; i += 450) {
     const batch = writeBatch(db)
-    for (const uid of memberUids.slice(i, i + 450)) {
-      batch.delete(doc(db, 'users', uid, 'memberships', gid))
+    for (const uid of otherUids.slice(i, i + 450)) {
+      batch.delete(groupDocRef(gid, 'members', uid))
     }
     await batch.commit()
   }
 
-  await deleteDoc(doc(db, 'invites', gid)).catch((err) => console.error('delete invite:', err))
-  await deleteDoc(doc(db, 'slugs', gid)).catch((err) => console.error('delete slug:', err))
+  // 5. Остальные подколлекции (members обработаны выше).
+  for (const name of GROUP_SUBCOLLECTIONS) {
+    await deleteCollectionInBatches(groupCol(gid, name))
+  }
 
+  // 6. Документ группы — пока жив member-документ админа.
   await deleteDoc(doc(db, 'groups', gid))
+
+  // 7. Собственное членство админа — самоудалением, уже после группы.
+  await deleteDoc(groupDocRef(gid, 'members', myUid))
+    .catch((err) => console.error('own member doc:', err))
+
   publicListCache = null
   return { filesDeleted, members: memberUids.length }
 }

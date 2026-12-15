@@ -67,7 +67,7 @@ function NotAdmin({ user, isLeader, role }) {
 /* ------------------------- Вкладка: группа ------------------------- */
 
 function GroupTab() {
-  const { user } = useAuth()
+  const { user, refreshMemberships } = useAuth()
   const navigate = useNavigate()
   const { groupId, group } = useGroup()
   const members = useMembersLive()
@@ -244,6 +244,9 @@ function GroupTab() {
             run(async () => {
               const idToken = await user.getIdToken()
               await deleteGroup(groupId, { idToken })
+              // Своё зеркало уже удалено внутри deleteGroup — перечитываем
+              // членства, чтобы «/» не автовыбрал только что удалённую группу.
+              await refreshMemberships(user.uid).catch(() => {})
               navigate('/', { replace: true })
             }, 'Группа удалена')
           }}

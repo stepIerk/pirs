@@ -10,7 +10,8 @@ import { scaleIn } from './utils/anim'
 import { useForceRepaint } from './utils/useForceRepaint'
 import { useAuth } from './context/AuthContext'
 import { GroupProvider, useGroup } from './context/GroupContext'
-import { setActiveGroupId } from './firebase/data'
+import { setActiveGroupId, dropStaleMembership } from './firebase/data'
+import { markGroupDead, clearGroupDead, clearLastGroupId } from './utils/deadGroups'
 import { LEGACY_GROUP_SLUG } from './firebase/groups'
 import { RootGate, LoginPage, RegisterPage, JoinPage, CreateGroupPage } from './pages/AuthPages.jsx'
 
@@ -49,7 +50,8 @@ function GroupLayout() {
 
   useEffect(() => {
     setActiveGroupId(groupId)
-    try { localStorage.setItem('lastGroupId', groupId) } catch { /* noop */ }
+    // lastGroupId пишет GroupGuard — только когда группа реально открылась,
+    // иначе удалённый адрес снова и снова автовыбирается на «/».
     return () => setActiveGroupId(null)
   }, [groupId])
 
@@ -73,19 +75,49 @@ function GroupLayout() {
 
 function GroupGuard({ children }) {
   const { groupId, group, isMember, loading } = useGroup()
+  const { user, memberships, refreshMemberships } = useAuth()
   const navigate = useNavigate()
+
+  // Группа удалена — тупика «Группа не найдена» с петлёй на «/» быть не
+  // должно: ставим маяк, чистим зеркало членства и lastGroupId, уходим
+  // на экран «мои группы» (вступить по ссылке / создать группу).
+  const dead = !loading && !group
+  // Группа жива, но членства нет при живом зеркале (исключили админом) —
+  // без лечения RootGate снова и снова возвращает сюда из-за зеркала.
+  const staleKick = !loading && Boolean(group) && !isMember
+    && memberships.some((m) => m.groupId === groupId)
+
+  useEffect(() => {
+    if (!dead && !staleKick) return undefined
+    let cancelled = false
+    if (dead) {
+      markGroupDead(groupId)
+      clearLastGroupId(groupId)
+      try {
+        const pending = sessionStorage.getItem('pendingReturn')
+        if (pending && pending.startsWith(`/g/${groupId}`)) sessionStorage.removeItem('pendingReturn')
+      } catch { /* noop */ }
+    }
+    ;(async () => {
+      const dropped = await dropStaleMembership(groupId)
+      if (dropped && memberships.some((m) => m.groupId === groupId)) {
+        await refreshMemberships(user.uid).catch(() => {})
+      }
+      if (!cancelled) navigate('/', { replace: true })
+    })()
+    return () => { cancelled = true }
+  }, [dead, staleKick, groupId, memberships, user, refreshMemberships, navigate])
+
+  // Группа открылась — снимаем маяк (slug мог быть переиспользован
+  // новой группой) и запоминаем её как последнюю посещённую.
+  useEffect(() => {
+    if (loading || !group || !isMember) return
+    clearGroupDead(groupId)
+    try { localStorage.setItem('lastGroupId', groupId) } catch { /* noop */ }
+  }, [loading, group, isMember, groupId])
+
   if (loading) return <LoadingScreen label="Загрузка группы" />
-  if (!group) {
-    return (
-      <div className="wrap">
-        <section className="profile-card">
-          <h2>Группа не найдена</h2>
-          <p className="muted">Проверьте ссылку: адрес группы мог измениться.</p>
-          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" onClick={() => navigate('/')}>К моим группам</GlassButton>
-        </section>
-      </div>
-    )
-  }
+  if (dead || staleKick) return <LoadingScreen label="Переход…" />
   if (!isMember) {
     return (
       <div className="wrap">
