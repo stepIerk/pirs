@@ -4,6 +4,7 @@ import { doc, collection, addDoc, deleteDoc, setDoc, updateDoc,
   serverTimestamp, Timestamp, writeBatch,
 } from 'firebase/firestore'
 import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
+import GithubSlugger from 'github-slugger'
 import { db, auth } from './config'
 import {
   DEFAULT_KEEP_ALIVE, DEFAULT_CACHE_TTL, patchStore, patchStoreIfExists, patchStoresByPrefix,
@@ -445,6 +446,7 @@ export async function deleteSubjectFile(file) {
 export async function addPublicMaterial(data) {
   const ref = await addDoc(collection(db, 'publicMaterials'), {
     downloads: 0,
+    favCount: 0,
     ...data,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   })
@@ -550,6 +552,25 @@ const CARD_STATUSES = new Set([CARD_STATUS_LEARNED, CARD_STATUS_FORGOT])
     разделители вида «group:gid:fileId» — приводим к безопасному виду). */
 export function studyKey(materialId) {
   return String(materialId ?? '').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 120)
+}
+
+/** Нормализованный id предмета (slug от названия) — для фильтров и роутов.
+    Экземпляр слаггера каждый раз новый: slugger дедуплицирует суффиксами. */
+export function subjectIdOf(name) {
+  const t = String(name ?? '').trim()
+  return t ? new GithubSlugger().slug(t) : null
+}
+
+/** Нормализованный id преподавателя (slug от полного имени) — фильтр
+    «мои преподаватели» и буст релевантности. */
+export function teacherIdOf(name) {
+  const t = String(name ?? '').trim()
+  return t ? new GithubSlugger().slug(t) : null
+}
+
+/** Канонический subjectId материала: сохранённый или slug от названия. */
+export function materialSubjectId(m) {
+  return m?.subjectId || subjectIdOf(m?.subjectName)
 }
 
 const GUEST_KEYS = {

@@ -35,6 +35,7 @@ import { homedir } from 'node:os'
 import { parseCards } from '../src/components/library/cards.js'
 import { parseTests } from '../src/components/library/tests.js'
 import { toPlainText } from '../src/components/library/markdown.js'
+import GithubSlugger from 'github-slugger'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const clientDir = resolve(scriptDir, '..')
@@ -212,13 +213,23 @@ async function main() {
 
     await setDoc(ref, {
       title: item.title,
-      type: item.type,
+      // Таксономия v2: colloquium → prep (подготовка), остальные как есть.
+      type: item.type === 'colloquium' ? 'prep' : item.type,
       kind: item.main.ext === 'pdf' ? 'pdf' : 'md',
-      subjectId: item.subjectId,
+      subjectId: item.subjectId || new GithubSlugger().slug(item.subjectName),
       subjectName: item.subjectName,
-      universityName: null,
-      faculty: null,
+      universityName: 'МГУ имени М.В. Ломоносова',
+      faculty: 'Факультет вычислительной математики и кибернетики',
       teacher: null,
+      teacherId: null,
+      studyYear: null,
+      semester: (() => {
+        const m = /([1-9])\s*семестр/i.exec(item.title || '')
+        return m ? Number(m[1]) : null
+      })(),
+      visibility: 'faculty',
+      groupId: null,
+      groupName: null,
       tags: [],
       url: mainUp.publicUrl,
       storagePath: mainUp.key,
@@ -230,10 +241,12 @@ async function main() {
       testCount: item.testCount || null,
       authorId: uid,
       authorName: 'Очевидно',
+      anonymous: false,
       sourceGroupId: null,
       status: 'published',
       searchText: item.searchText,
       downloads: typeof existingData?.downloads === 'number' ? existingData.downloads : 0,
+      favCount: typeof existingData?.favCount === 'number' ? existingData.favCount : 0,
       createdAt: existingData?.createdAt ?? serverTimestamp(),
       updatedAt: serverTimestamp(),
     })
