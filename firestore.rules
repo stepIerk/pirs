@@ -46,7 +46,7 @@ service cloud.firestore {
         && request.resource.data.lastName is string && request.resource.data.lastName.size() > 0;
       allow update: if isSignedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['firstName', 'lastName', 'displayName', 'email', 'createdAt']);
+             .hasOnly(['firstName', 'lastName', 'displayName', 'email', 'createdAt', 'universityName', 'faculty']);
       // Самоудаление аккаунта (после переавторизации на клиенте).
       allow delete: if isSignedIn() && request.auth.uid == uid;
 
@@ -67,9 +67,10 @@ service cloud.firestore {
           && request.resource.data.actorUid == request.auth.uid
           && request.auth.uid != uid
           && request.resource.data.groupId is string
-          && isMember(request.resource.data.groupId)
-          && exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/members/$(uid))
-          && request.resource.data.type in ['homework', 'schedule', 'notes', 'links', 'attendance']
+          && (isLegacyAdmin()
+              || (isMember(request.resource.data.groupId)
+                  && exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/members/$(uid))))
+          && request.resource.data.type in ['homework', 'schedule', 'notes', 'links', 'attendance', 'moderation']
           && request.resource.data.title is string && request.resource.data.title.size() > 0
           && request.resource.data.title.size() < 200
           && (request.resource.data.body == null
@@ -358,35 +359,97 @@ service cloud.firestore {
     }
 
     /* ------------- Публичная библиотека материалов -------------
-       Публикуемые членами групп материалы (ранее — статический сайт
-       «Очевидно»). Читают published все, pending — автор и админ приложения. */
+       Видимость: faculty — опубликованное читают все (факультет вуза —
+       фильтр клиента, не граница безопасности); group — только члены
+       группы, файлы группы отдаются presigned GET (прямых URL у них нет).
+       Pending видят автор и админ приложения. */
     match /publicMaterials/{id} {
-      allow read: if resource.data.status == 'published'
-        || (isSignedIn() && (request.auth.uid == resource.data.authorId || isLegacyAdmin()));
+      allow read: if (isSignedIn() && (request.auth.uid == resource.data.authorId || isLegacyAdmin()))
+        || (resource.data.status == 'published' && resource.data.get('visibility', '') == 'faculty')
+        || (resource.data.get('visibility', '') == 'group' && isMember(resource.data.get('groupId', '')));
       allow create: if isVerified()
-        && request.resource.data.keys().hasOnly(['title', 'type', 'kind', 'subjectId', 'subjectName', 'universityName', 'faculty', 'teacher', 'tags', 'url', 'storagePath', 'cardsPath', 'testPath', 'cardsUrl', 'testUrl', 'cardsCount', 'testCount', 'authorId', 'authorName', 'sourceGroupId', 'status', 'searchText', 'downloads', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'type', 'kind', 'subjectId', 'subjectName', 'universityName', 'faculty', 'teacher', 'teacherId', 'studyYear', 'semester', 'visibility', 'groupId', 'groupName', 'tags', 'url', 'storagePath', 'cardsPath', 'testPath', 'cardsUrl', 'testUrl', 'cardsCount', 'testCount', 'authorId', 'authorName', 'anonymous', 'sourceGroupId', 'favCount', 'status', 'searchText', 'downloads', 'createdAt', 'updatedAt'])
         && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.status in ['pending', 'published']
-        && (request.resource.data.status == 'pending' || isLegacyAdmin())
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0 && request.resource.data.title.size() < 300
         && request.resource.data.subjectName is string
         && request.resource.data.subjectName.size() > 0 && request.resource.data.subjectName.size() < 200
+        && (request.resource.data.get('teacherId', null) == null
+            || (request.resource.data.teacherId is string && request.resource.data.teacherId.size() < 150))
+        && (request.resource.data.get('subjectId', null) == null
+            || (request.resource.data.subjectId is string && request.resource.data.subjectId.size() < 150))
+        && (request.resource.data.get('studyYear', null) == null
+            || (request.resource.data.studyYear is number && request.resource.data.studyYear >= 1 && request.resource.data.studyYear <= 6))
+        && (request.resource.data.get('semester', null) == null
+            || (request.resource.data.semester is number && (request.resource.data.semester == 1 || request.resource.data.semester == 2)))
+        && (request.resource.data.get('anonymous', null) == null || request.resource.data.anonymous is bool)
+        && (request.resource.data.get('favCount', null) == null || request.resource.data.favCount == 0)
+        && (
+             (request.resource.data.visibility == 'faculty'
+              && request.resource.data.status in ['pending', 'published']
+              && (request.resource.data.status == 'pending' || isLegacyAdmin()))
+          || (request.resource.data.visibility == 'group'
+              && request.resource.data.status == 'published'
+              && request.resource.data.groupId is string
+              && isMember(request.resource.data.groupId)
+              && (request.resource.data.get('storagePath', null) == null || request.resource.data.get('url', null) == null)
+              && (request.resource.data.get('cardsPath', null) == null || request.resource.data.get('cardsUrl', null) == null)
+              && (request.resource.data.get('testPath', null) == null || request.resource.data.get('testUrl', null) == null))
+        )
         && (request.resource.data.url == null
             || (request.resource.data.url is string && request.resource.data.url.size() < 2000))
-        && (request.resource.data.storagePath == null
-            || (request.resource.data.storagePath is string
-                && request.resource.data.storagePath.size() < 300
-                && request.resource.data.storagePath.matches('^public/materials/' + request.auth.uid + '/.*$')));
+        && (
+             (request.resource.data.storagePath == null
+              || (request.resource.data.storagePath is string
+                  && request.resource.data.storagePath.size() < 300
+                  && request.resource.data.storagePath.matches('^public/materials/' + request.auth.uid + '/.*$')))
+          || (request.resource.data.get('visibility', '') == 'group'
+              && request.resource.data.storagePath is string
+              && request.resource.data.storagePath.size() < 300
+              && request.resource.data.storagePath.matches('^groups/' + request.resource.data.groupId + '/notes/.*$'))
+        );
       allow update: if isLegacyAdmin()
         || (isSignedIn() && request.auth.uid == resource.data.authorId
             && request.resource.data.status == resource.data.status
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['title', 'type', 'kind', 'subjectId', 'subjectName', 'universityName', 'faculty', 'teacher', 'tags', 'url', 'storagePath', 'cardsPath', 'testPath', 'cardsUrl', 'testUrl', 'cardsCount', 'testCount', 'searchText', 'updatedAt']))
+                 .hasOnly(['title', 'type', 'kind', 'subjectId', 'subjectName', 'universityName', 'faculty', 'teacher', 'teacherId', 'studyYear', 'semester', 'groupName', 'tags', 'url', 'storagePath', 'cardsPath', 'testPath', 'cardsUrl', 'testUrl', 'cardsCount', 'testCount', 'anonymous', 'searchText', 'updatedAt']))
+        // Переходы видимости автором: group → faculty уходит в pending,
+        // faculty → group публикуется сразу для своей группы.
+        || (isSignedIn() && request.auth.uid == resource.data.authorId
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['visibility', 'groupId', 'groupName', 'status', 'universityName', 'faculty', 'url', 'storagePath', 'cardsPath', 'testPath', 'cardsUrl', 'testUrl', 'updatedAt'])
+            && (
+                 (resource.data.get('visibility', '') == 'group' && request.resource.data.visibility == 'faculty' && request.resource.data.status == 'pending')
+              || (resource.data.get('visibility', '') == 'faculty' && request.resource.data.visibility == 'group' && request.resource.data.status == 'published' && request.resource.data.groupId is string && isMember(request.resource.data.groupId))
+            ))
         || (isSignedIn() && resource.data.status == 'published'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
+            && request.resource.data.downloads == resource.data.downloads + 1)
+        || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favCount'])
+            && request.resource.data.favCount >= 0
+            && (request.resource.data.favCount == resource.data.favCount + 1
+                || request.resource.data.favCount == resource.data.favCount - 1));
       allow delete: if isLegacyAdmin()
         || (isSignedIn() && request.auth.uid == resource.data.authorId);
+    }
+
+    /* ------------- Жалобы на материалы библиотеки -------------
+       Создаёт любой подтверждённый пользователь; читает и ведёт только
+       главный админ приложения. Позже сюда подключатся Telegram-бот/AI. */
+    match /reports/{id} {
+      allow read: if isLegacyAdmin();
+      allow create: if isVerified()
+        && request.resource.data.keys().hasOnly(['materialId', 'reason', 'status', 'reporterId', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.materialId is string
+        && request.resource.data.materialId.size() > 0 && request.resource.data.materialId.size() < 200
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 500;
+      allow update: if isLegacyAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if isLegacyAdmin();
     }
 
     /* ------------- LEGACY: старая группа 118, переходный период -------------
