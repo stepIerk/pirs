@@ -776,9 +776,43 @@
   .toc-toggle-label { display: none; }
 }
 
+/* Бейдж выбранного факультета: стеклянная пилюля с иконкой */
+.faculty-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 14px;
+  padding: 8px 18px 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  max-width: 100%;
+}
+.faculty-badge-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+.faculty-badge-text {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  font-size: 14px;
+  min-width: 0;
+}
+.faculty-badge-text strong { font-weight: 720; letter-spacing: -0.01em; }
+.faculty-badge-text span { color: var(--muted); }
+
 /* ---------- Табы библиотеки, папки предметов, фильтры-чипсы ---------- */
 
-.lib-tabs-row { margin-top: 18px; }
 
 .lib-subjects-grid {
   display: grid;

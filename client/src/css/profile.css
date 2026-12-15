@@ -5,6 +5,8 @@
 .page-profile { display: flex; flex-direction: column; gap: 14px; }
 
 .profile-hero {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -13,6 +15,52 @@
   background: var(--surface);
   border: 1px solid var(--line);
 }
+
+/* Три фирменных пятна (как фон входа): мягкие радиальные огни,
+   медленно дрейфуют (keyframes auth-drift-* из groups.css). */
+.profile-blob {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.profile-blob-indigo {
+  width: 250px;
+  height: 180px;
+  top: -95px;
+  right: 4%;
+  background: radial-gradient(closest-side, rgba(101, 88, 217, 0.22), transparent 72%);
+  animation: auth-drift-indigo 17s ease-in-out infinite;
+}
+.profile-blob-teal {
+  width: 230px;
+  height: 170px;
+  top: -70px;
+  right: 34%;
+  background: radial-gradient(closest-side, rgba(30, 138, 107, 0.18), transparent 72%);
+  animation: auth-drift-teal 21s ease-in-out infinite;
+}
+.profile-blob-amber {
+  width: 270px;
+  height: 190px;
+  bottom: -120px;
+  left: 16%;
+  background: radial-gradient(closest-side, rgba(181, 126, 30, 0.16), transparent 72%);
+  animation: auth-drift-amber 25s ease-in-out infinite;
+}
+html[data-theme='dark'] .profile-blob-indigo {
+  background: radial-gradient(closest-side, rgba(101, 88, 217, 0.34), transparent 72%);
+}
+html[data-theme='dark'] .profile-blob-teal {
+  background: radial-gradient(closest-side, rgba(30, 138, 107, 0.28), transparent 72%);
+}
+html[data-theme='dark'] .profile-blob-amber {
+  background: radial-gradient(closest-side, rgba(181, 126, 30, 0.24), transparent 72%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-blob { animation: none; }
+}
+.profile-avatar-lg, .profile-hero-text { position: relative; z-index: 1; }
 
 .profile-avatar-lg {
   flex: none;

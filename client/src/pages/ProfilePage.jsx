@@ -58,6 +58,9 @@ export default function ProfilePage() {
   return (
     <motion.div className="wrap page-profile" variants={listVariants} initial="hidden" animate="show">
       <motion.section className="profile-hero" variants={itemVariants}>
+        <span className="profile-blob profile-blob-indigo" aria-hidden="true" />
+        <span className="profile-blob profile-blob-teal" aria-hidden="true" />
+        <span className="profile-blob profile-blob-amber" aria-hidden="true" />
         <span className="profile-avatar-lg" aria-hidden="true">
           <UserRound size={26} />
         </span>

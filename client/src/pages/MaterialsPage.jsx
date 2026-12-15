@@ -210,34 +210,6 @@ export default function MaterialsPage() {
         />
       </div>
 
-      {continueItems.length > 0 && (
-        <section className="lib-section" aria-label="Продолжить чтение">
-          <div className="lib-section-head">
-            <h2 className="lib-section-title">Продолжить чтение</h2>
-          </div>
-          <div className="lib-continue">
-            {continueItems.map((m) => {
-              const p = readingMap[m.id]
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  className="lib-continue-card"
-                  onClick={() => navigate(`/library/${m.id}`)}
-                >
-                  <span className="lib-continue-title">{m.title}</span>
-                  <span className="lib-continue-meta">
-                    {[m.subjectName, p?.headingText].filter(Boolean).join(' · ')}
-                  </span>
-                  <span className="lib-progress" aria-hidden="true"><span style={{ width: `${p.pct}%` }} /></span>
-                  <span className="lib-continue-pct">{p.pct}% прочитано</span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
       {activeTab === 'group' && (
         <>
           <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
@@ -412,6 +384,34 @@ export default function MaterialsPage() {
           onToggleFav={toggleFavorite}
           onOpen={(id) => navigate(`/library/${id}`)}
         />
+      )}
+
+      {continueItems.length > 0 && (
+        <section className="lib-section" aria-label="Продолжить чтение">
+          <div className="lib-section-head">
+            <h2 className="lib-section-title">Продолжить чтение</h2>
+          </div>
+          <div className="lib-continue">
+            {continueItems.map((m) => {
+              const p = readingMap[m.id]
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="lib-continue-card"
+                  onClick={() => navigate(`/library/${m.id}`)}
+                >
+                  <span className="lib-continue-title">{m.title}</span>
+                  <span className="lib-continue-meta">
+                    {[m.subjectName, p?.headingText].filter(Boolean).join(' · ')}
+                  </span>
+                  <span className="lib-progress" aria-hidden="true"><span style={{ width: `${p.pct}%` }} /></span>
+                  <span className="lib-continue-pct">{p.pct}% прочитано</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
       )}
     </div>
   )

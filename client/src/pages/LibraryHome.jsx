@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, BookOpenText, FileText, Heart, Link2, Search, Star,
+  ArrowLeft, BookOpenText, FileText, GraduationCap, Heart, Link2, Search, Star,
 } from 'lucide-react'
 import { GlassButton } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
@@ -210,9 +210,13 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
 
   return (
     <div>
-      <p className="muted" style={{ margin: '14px 2px 0', fontSize: 13.5 }}>
-        {universityName} · {faculty}
-      </p>
+      <div className="faculty-badge">
+        <span className="faculty-badge-icon" aria-hidden="true"><GraduationCap size={17} /></span>
+        <span className="faculty-badge-text">
+          <strong>{universityName}</strong>
+          <span>{faculty}</span>
+        </span>
+      </div>
 
       <div style={{ marginTop: 10 }}>
         <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
