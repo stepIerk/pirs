@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Check, EyeOff, Flame, RotateCcw, ShieldCheck, Ticket, Trash2, Zap } from 'lucide-react'
+import { ArrowLeft, Check, EyeOff, Flame, RotateCcw, Ticket, Trash2, Zap } from 'lucide-react'
 import { GlassButton } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import LoadingScreen from '../components/LoadingScreen.jsx'
@@ -421,7 +421,7 @@ export function LibraryTrainingPage() {
 
   return (
     <div className="wrap page-materials">
-      <BackBar to="/library" label="В библиотеку" />
+      <BackBar to="/library" label="К материалам" />
       <div className="cards-page">
         <header className="cards-head">
           <h1>Ежедневная тренировка</h1>
@@ -554,12 +554,12 @@ export function LibraryModerationPage() {
   }, [isLegacyAdmin])
 
   if (!user) {
-    return <NotReady to="/library" label="В библиотеку" text="Модерация доступна администратору приложения." />
+    return <NotReady to="/library" label="К материалам" text="Модерация доступна администратору приложения." />
   }
   if (!isLegacyAdmin) {
     return (
       <div className="wrap page-materials">
-        <BackBar to="/library" label="В библиотеку" />
+        <BackBar to="/library" label="К материалам" />
         <p className="mat-empty-page">Очередь проверки видит только администратор приложения.</p>
       </div>
     )
@@ -625,17 +625,11 @@ export function LibraryModerationPage() {
 
   return (
     <div className="wrap page-materials">
-      <BackBar to="/library" label="В библиотеку" />
-      <header className="page-head">
-        <span className="page-head-icon" aria-hidden="true"><ShieldCheck /></span>
-        <div className="page-head-text">
-          <h1>Модерация</h1>
-          <p>
-            Материалы, ожидающие проверки: {items.length}
-            {reports?.length ? ` · открытых жалоб: ${reports.length}` : ''}
-          </p>
-        </div>
-      </header>
+      <BackBar to="/library" label="К материалам" />
+      <p className="muted" style={{ margin: '2px 2px 16px' }}>
+        Материалы на проверке: {items.length}
+        {reports?.length ? ` · открытых жалоб: ${reports.length}` : ''}
+      </p>
 
       {reports && reports.length > 0 && (
         <section aria-label="Жалобы на материалы" style={{ marginBottom: 26 }}>

@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Globe, Library, Map as MapIcon, Plus, Search } from 'lucide-react'
+import { Globe, Map as MapIcon, Plus, Search } from 'lucide-react'
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import {
   useSubjectLinks, useScheduleData, useNotes, useMaterialFolders, addMaterialFolder,
-  GROUP_STORAGE_LIMIT_BYTES, fetchGroupPublicMaterials, fetchFacultyMaterials, fetchPublicMaterials,
+  GROUP_STORAGE_LIMIT_BYTES, fetchGroupPublicMaterials, fetchPublicMaterials,
 } from '../firebase/data'
 import { useGroup } from '../context/GroupContext'
 import { useAuth } from '../context/AuthContext'
@@ -15,9 +15,8 @@ import { useForceRepaint } from '../utils/useForceRepaint'
 import { collectSubjects } from '../utils/scheduleModel'
 import { facultyByNameOrShort } from '../utils/faculties'
 import { quickListVariants, scaleIn } from '../utils/anim'
-import SearchPalette from '../components/library/SearchPalette.jsx'
 import {
-  FacultyTab, FavoritesTab, LibraryRow, useFavorites, useReadingMap, LIBRARY_TAB_KEY,
+  FacultyTab, FavoritesTab, LibraryRow, useFavorites, useReadingMap, LIBRARY_TAB_KEY, subjectHue,
 } from './LibraryHome'
 import subjectsData from '../data/subjects.json'
 import floorPlanPdf from '../assets/Планы этажей.pdf'
@@ -71,8 +70,6 @@ export default function MaterialsPage() {
   const readingMap = useReadingMap(uid)
   const [groupLib, setGroupLib] = useState(null)
   const [poolAll, setPoolAll] = useState([])
-  const [paletteOpen, setPaletteOpen] = useState(false)
-  const [palettePool, setPalettePool] = useState(null)
 
   const facultyCanonical = facultyByNameOrShort(group?.universityId, group?.faculty)?.name ?? group?.faculty ?? null
   const universityName = group?.universityName ?? null
@@ -99,39 +96,6 @@ export default function MaterialsPage() {
     fetchPublicMaterials().then((rows) => { if (!cancelled) setPoolAll(rows) }).catch(() => {})
     return () => { cancelled = true }
   }, [groupId])
-
-  // ⌘K — поиск-палитра по библиотеке (пул собирается при первом открытии).
-  useEffect(() => {
-    const onKey = (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        setPaletteOpen((v) => !v)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  // Пул палитры помечен группой: при смене группы пересобирается лениво.
-  const paletteItems = palettePool && palettePool.gid === groupId ? palettePool.items : null
-
-  useEffect(() => {
-    if (!paletteOpen || paletteItems) return undefined
-    let cancelled = false
-    ;(async () => {
-      const facRows = universityName && facultyCanonical
-        ? await fetchFacultyMaterials({ universityName, faculty: facultyCanonical, order: 'recent', pageSize: 60 })
-            .then((r) => r.items).catch(() => [])
-        : []
-      if (cancelled) return
-      const map = new Map()
-      for (const m of [...facRows, ...poolAll, ...(groupLib ?? []), ...(favoritesFull ?? [])]) {
-        if (m?.id && !map.has(m.id)) map.set(m.id, m)
-      }
-      setPalettePool({ gid: groupId, items: [...map.values()] })
-    })()
-    return () => { cancelled = true }
-  }, [paletteOpen, paletteItems, universityName, facultyCanonical, groupLib, favoritesFull, poolAll, groupId])
 
   const continueItems = useMemo(() => {
     const ts = (v) => v?.toDate?.()?.getTime() ?? (typeof v?.seconds === 'number' ? v.seconds * 1000 : 0)
@@ -236,33 +200,6 @@ export default function MaterialsPage() {
 
   return (
     <div className="wrap page-materials">
-      <header className="page-head">
-        <span className="page-head-icon" aria-hidden="true">
-          <Library />
-        </span>
-        <div className="page-head-text">
-          <h1>Материалы</h1>
-          <p>Группа, факультет и избранное — в одном месте</p>
-        </div>
-      </header>
-
-      <div className="materials-toolbar">
-        <div className="storage-meter">
-          <span className="storage-meter-text">
-            Материалы группы: <b>{formatBytes(storageBytes)}</b> из {formatBytes(GROUP_STORAGE_LIMIT_BYTES)}
-          </span>
-          <span className="storage-meter-bar" aria-hidden="true">
-            <span style={{ width: `${storagePct}%` }} />
-          </span>
-        </div>
-      </div>
-
-      <button type="button" className="lib-search-btn" onClick={() => setPaletteOpen(true)}>
-        <Search size={18} aria-hidden="true" />
-        <span>Поиск по материалам</span>
-        <kbd aria-hidden="true">⌘K</kbd>
-      </button>
-
       <div className="lib-tabs-row">
         <GlassTabs
           aria-label="Раздел материалов"
@@ -335,7 +272,7 @@ export default function MaterialsPage() {
                   variants={scaleIn}
                   onClick={() => navigate(`/g/${groupId}/materials/__general`)}
                 >
-                  <span className="subject-card-icon" aria-hidden="true"><Globe size={20} /></span>
+                  <span className="subject-tile subject-tile-neutral" aria-hidden="true"><Globe size={19} /></span>
                   <span className="subject-card-text">
                     <span className="subject-card-name">Общие ссылки</span>
                     <span className="subject-card-meta">
@@ -357,7 +294,7 @@ export default function MaterialsPage() {
                     variants={scaleIn}
                     onClick={() => openSubject(subject)}
                   >
-                    <span className="subject-card-icon" aria-hidden="true"><Library size={20} /></span>
+                    <span className="subject-tile" style={{ '--subj-h': subjectHue(subject) }} aria-hidden="true">{subject.trim().charAt(0).toUpperCase()}</span>
                     <span className="subject-card-text">
                       <span className="subject-card-name">{subject}</span>
                       <span className="subject-card-meta">
@@ -399,7 +336,7 @@ export default function MaterialsPage() {
                   className="subject-card-btn subject-card-new"
                   onClick={() => setFolderOpen(true)}
                 >
-                  <span className="subject-card-icon" aria-hidden="true"><Plus size={20} /></span>
+                  <span className="subject-tile subject-tile-neutral" aria-hidden="true"><Plus size={19} /></span>
                   <span className="subject-card-text">
                     <span className="subject-card-name">Новая папка</span>
                     <span className="subject-card-meta">Предмет вне расписания</span>
@@ -442,6 +379,15 @@ export default function MaterialsPage() {
               <span className="floor-arrow" aria-hidden="true">↗</span>
             </a>
           </section>
+
+          <div className="storage-meter" style={{ marginTop: 22 }}>
+            <span className="storage-meter-text">
+              Материалы группы: <b>{formatBytes(storageBytes)}</b> из {formatBytes(GROUP_STORAGE_LIMIT_BYTES)}
+            </span>
+            <span className="storage-meter-bar" aria-hidden="true">
+              <span style={{ width: `${storagePct}%` }} />
+            </span>
+          </div>
         </>
       )}
 
@@ -465,15 +411,6 @@ export default function MaterialsPage() {
           readingMap={readingMap}
           onToggleFav={toggleFavorite}
           onOpen={(id) => navigate(`/library/${id}`)}
-        />
-      )}
-
-      {paletteOpen && paletteItems && (
-        <SearchPalette
-          items={paletteItems}
-          favorites={favorites}
-          onOpen={(id) => { setPaletteOpen(false); navigate(`/library/${id}`) }}
-          onClose={() => setPaletteOpen(false)}
         />
       )}
     </div>

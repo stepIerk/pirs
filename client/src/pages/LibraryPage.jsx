@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, Download, FileCheck, Flag, FlipHorizontal, Link2, ListTree, Lock, Plus, Search, Share2, Star } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, Download, FileCheck, Flag, FlipHorizontal, Link2, ListTree, Lock, Search, Share2, Star } from 'lucide-react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
@@ -787,14 +787,6 @@ export function LibraryUploadPage() {
 
   return (
     <div className="wrap page-materials">
-      <header className="page-head">
-        <span className="page-head-icon" aria-hidden="true"><Plus /></span>
-        <div className="page-head-text">
-          <h1>Выложить материал</h1>
-          <p>Видимость можно выбрать: факультет или только группа</p>
-        </div>
-      </header>
-
       <datalist id="subject-suggestions">
         {(subjectsData.subjects ?? []).map((name) => <option key={name} value={name} />)}
       </datalist>

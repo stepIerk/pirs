@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, BookOpenText, FileText, Heart, Link2, Star,
+  ArrowLeft, BookOpenText, FileText, Heart, Link2, Search, Star,
 } from 'lucide-react'
 import { GlassButton } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import {
   fetchFacultyMaterials, fetchFacultySubjectMaterials,
   fetchFavorites, fetchFavoritesFull, setFavorite, fetchAllReadingProgress,
@@ -25,6 +26,16 @@ function formatDate(ts) {
   return d && !Number.isNaN(d.getTime())
     ? d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
     : ''
+}
+
+const SUBJECT_HUES = [212, 160, 265, 24, 340, 190, 42, 285, 130, 232, 8, 96]
+
+/** Приглушённый оттенок предмета по хэшу названия — тайл с первой буквы. */
+export function subjectHue(name) {
+  const s = String(name ?? '')
+  let h = 0
+  for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0
+  return SUBJECT_HUES[h % SUBJECT_HUES.length]
 }
 
 export function KindIcon({ kind }) {
@@ -134,6 +145,7 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
   const navigate = useNavigate()
   const [recent, setRecent] = useState(null)
   const [top, setTop] = useState(null)
+  const [facQuery, setFacQuery] = useState('')
 
   useEffect(() => {
     if (!universityName || !faculty) return undefined
@@ -172,6 +184,20 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
     return [...map.values()].sort((a, b) => a.subjectName.localeCompare(b.subjectName, 'ru'))
   }, [recent, top])
 
+  // Поиск по уже загруженным материалам факультета — без новых запросов.
+  const facResults = useMemo(() => {
+    const tokens = facQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    if (!tokens.length) return null
+    const map = new Map()
+    for (const m of [...(recent ?? []), ...(top ?? [])]) {
+      if (m?.id && !map.has(m.id)) map.set(m.id, m)
+    }
+    return [...map.values()].filter((m) => {
+      const hay = [m.title, m.subjectName, m.teacher, typeLabel(m.type)].filter(Boolean).join(' ').toLowerCase()
+      return tokens.every((t) => hay.includes(t))
+    })
+  }, [facQuery, recent, top])
+
   if (!universityName || !faculty) {
     return <p className="mat-empty-page">У этой группы не указаны вуз и факультет — материалы факультета недоступны.</p>
   }
@@ -188,7 +214,42 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
         {universityName} · {faculty}
       </p>
 
-      {loading ? (
+      <div style={{ marginTop: 10 }}>
+        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+          start={<Search />}
+          aria-label="Поиск по материалам факультета"
+          placeholder="Поиск по материалам факультета…"
+          value={facQuery}
+          onValueChange={setFacQuery}
+          clearable
+          className="w-full"
+        />
+      </div>
+
+      {facResults ? (
+        <section className="lib-section" aria-label="Результаты поиска">
+          <div className="lib-section-head">
+            <h2 className="lib-section-title">По запросу</h2>
+            <span className="lib-section-count">{facResults.length}</span>
+          </div>
+          {facResults.length === 0 ? (
+            <p className="mat-empty-page">Ничего не нашлось — попробуйте другой запрос.</p>
+          ) : (
+            <div className="mat-list">
+              {facResults.map((m) => (
+                <LibraryRow
+                  key={m.id}
+                  m={m}
+                  fav={favorites.has(m.id)}
+                  pct={readingMap[m.id]?.pct ?? 0}
+                  onToggleFav={() => onToggleFav(m.id)}
+                  onOpen={() => onOpen(m.id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : loading ? (
         <p className="muted" style={{ marginTop: 18 }}>Загружаем материалы факультета…</p>
       ) : recent.length === 0 && top.length === 0 ? (
         <p className="mat-empty-page">На этом факультете пока нет материалов — выложите первый!</p>
@@ -248,6 +309,7 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
                     className="lib-subject-folder"
                     onClick={() => openSubject(f.subjectId)}
                   >
+                    <span className="subject-tile subject-tile-sm" style={{ '--subj-h': subjectHue(f.subjectName) }} aria-hidden="true">{f.subjectName.trim().charAt(0).toUpperCase()}</span>
                     <span className="lib-subject-folder-name">{f.subjectName}</span>
                     <span className="lib-subject-folder-meta">Материалы предмета</span>
                   </button>
@@ -266,6 +328,16 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
 /* ------------------------------- Избранное ------------------------------- */
 
 export function FavoritesTab({ loading, items, favorites, readingMap, onToggleFav, onOpen }) {
+  const [favQuery, setFavQuery] = useState('')
+  const visible = useMemo(() => {
+    const tokens = favQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    if (!tokens.length) return items
+    return items.filter((m) => {
+      const hay = [m.title, m.subjectName, m.teacher, typeLabel(m.type)].filter(Boolean).join(' ').toLowerCase()
+      return tokens.every((t) => hay.includes(t))
+    })
+  }, [items, favQuery])
+
   if (loading) return <p className="muted" style={{ marginTop: 18 }}>Загружаем избранное…</p>
   if (!items.length) {
     return (
@@ -278,20 +350,37 @@ export function FavoritesTab({ loading, items, favorites, readingMap, onToggleFa
     )
   }
   return (
-    <section className="lib-section" aria-label="Избранные материалы">
-      <div className="mat-list">
-        {items.map((m) => (
-          <LibraryRow
-            key={m.id}
-            m={m}
-            fav={favorites.has(m.id)}
-            pct={readingMap[m.id]?.pct ?? 0}
-            onToggleFav={() => onToggleFav(m.id)}
-            onOpen={() => onOpen(m.id)}
-          />
-        ))}
+    <div>
+      <div style={{ marginTop: 14 }}>
+        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+          start={<Search />}
+          aria-label="Поиск по избранному"
+          placeholder="Поиск по избранному…"
+          value={favQuery}
+          onValueChange={setFavQuery}
+          clearable
+          className="w-full"
+        />
       </div>
-    </section>
+      {visible.length === 0 ? (
+        <p className="mat-empty-page">В избранном ничего не нашлось по запросу.</p>
+      ) : (
+        <section className="lib-section" aria-label="Избранные материалы">
+          <div className="mat-list">
+            {visible.map((m) => (
+              <LibraryRow
+                key={m.id}
+                m={m}
+                fav={favorites.has(m.id)}
+                pct={readingMap[m.id]?.pct ?? 0}
+                onToggleFav={() => onToggleFav(m.id)}
+                onOpen={() => onOpen(m.id)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
   )
 }
 

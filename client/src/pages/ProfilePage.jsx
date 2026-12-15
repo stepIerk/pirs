@@ -57,16 +57,6 @@ export default function ProfilePage() {
 
   return (
     <motion.div className="wrap page-profile" variants={listVariants} initial="hidden" animate="show">
-      <header className="page-head">
-        <span className="page-head-icon" aria-hidden="true">
-          <UserRound />
-        </span>
-        <div className="page-head-text">
-          <h1>Профиль</h1>
-          <p>Аккаунт, группа и настройки</p>
-        </div>
-      </header>
-
       <motion.section className="profile-hero" variants={itemVariants}>
         <span className="profile-avatar-lg" aria-hidden="true">
           <UserRound size={26} />

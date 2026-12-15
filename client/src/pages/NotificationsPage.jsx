@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Bell, CheckCheck } from 'lucide-react'
+import { CheckCheck } from 'lucide-react'
 import { GlassButton } from '@/components/liquid-glass'
 import { listVariants, itemVariants } from '../utils/anim'
 import { useAuth } from '../context/AuthContext'
@@ -32,14 +32,6 @@ export default function NotificationsPage() {
 
   return (
     <motion.div className="wrap" variants={listVariants} initial="hidden" animate="show">
-      <header className="page-head">
-        <span className="page-head-icon" aria-hidden="true"><Bell /></span>
-        <div className="page-head-text">
-          <h1>Лента</h1>
-          <p>Новое ДЗ, изменения расписания и материалы группы</p>
-        </div>
-      </header>
-
       <motion.section className="profile-card" variants={itemVariants}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ margin: 0 }}>События</h2>

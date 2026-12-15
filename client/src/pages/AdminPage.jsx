@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ShieldCheck, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
@@ -481,11 +481,7 @@ function AdminPanel() {
   return (
     <div>
       <div className="admin-topbar">
-        <span className="page-head-icon" aria-hidden="true"><ShieldCheck /></span>
-        <div className="page-head-text">
-          <h1>Админ-панель</h1>
-          <p>{user.email}</p>
-        </div>
+        <span className="muted" style={{ fontSize: 13.5 }}>{user.email}</span>
         <div className="admin-user">
           <GlassButton onClick={() => navigate(`/g/${groupId}`)}>К расписанию</GlassButton>
         </div>

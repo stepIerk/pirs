@@ -135,14 +135,12 @@ export default function SubjectMaterialsPage() {
         )}
       </div>
 
-      <header className="page-head">
-        <div className="page-head-text">
-          <h1>{title}</h1>
-          <p>
-            {[group?.groupName, group?.faculty].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-      </header>
+      <h1 className="library-detail-title" style={{ marginTop: 12 }}>{title}</h1>
+      {(group?.groupName || group?.faculty) && (
+        <p className="muted" style={{ margin: '4px 0 0' }}>
+          {[group?.groupName, group?.faculty].filter(Boolean).join(' · ')}
+        </p>
+      )}
 
       {subject && (
         <section className="subject-page-section" aria-label="Файлы">

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpenCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { listVariants, itemVariants } from '../utils/anim'
 import { useScheduleData, useHomework } from '../firebase/data'
@@ -152,19 +151,11 @@ function HomeworkPage() {
 
   return (
     <motion.div className="wrap page-homework" variants={listVariants} initial="hidden" animate="show">
-      <header className="page-head">
-        <span className="page-head-icon" aria-hidden="true">
-          <BookOpenCheck />
-        </span>
-        <div className="page-head-text">
-          <h1>Дз</h1>
-          <p>
-            {total === 0
-              ? 'Заданий на неделю нет'
-              : `Выполнено ${doneCount} из ${total}${doneCount === total ? ' · всё сделано 🎉' : ' · на 7 дней'}`}
-          </p>
-        </div>
-      </header>
+      {total > 0 && (
+        <p className="muted" style={{ margin: '2px 2px 14px' }}>
+          {`Выполнено ${doneCount} из ${total}${doneCount === total ? ' · всё сделано 🎉' : ' · на 7 дней'}`}
+        </p>
+      )}
 
       {withHw.length === 0 ? (
         <motion.section className="hw-day" variants={itemVariants}>
