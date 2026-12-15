@@ -9,7 +9,7 @@
 import { readFile } from 'node:fs/promises'
 import { describe, it, before, after, beforeEach } from 'node:test'
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
-import { doc, collection, getDoc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, collection, getDoc, getDocs, setDoc, deleteDoc, updateDoc, increment, query, where, serverTimestamp } from 'firebase/firestore'
 
 const G1 = 'g1'
 const G2 = 'g2'
@@ -45,14 +45,38 @@ async function seed() {
     await setDoc(doc(db, 'invites', G1), {
       token: 'secret-token', createdBy: 'admin1', createdAt: serverTimestamp(), revokedAt: null, expiresAt: null,
     })
-    // Профиль получателя уведомлений
+    // Профили пользователей (получатели уведомлений / клейм факультета)
     await setDoc(doc(db, 'users', 'leader1'), {
       firstName: 'Лидер', lastName: 'Л', displayName: 'Лидер Л', email: 'leader1@example.com', createdAt: serverTimestamp(),
+    })
+    await setDoc(doc(db, 'users', 'student1'), {
+      firstName: 'Студент', lastName: 'С', displayName: 'Студент С', email: 'student1@example.com', createdAt: serverTimestamp(),
     })
     // Legacy старой группы 118
     await setDoc(doc(db, 'schedule', 'template'), { group: '118', days: {} })
     await setDoc(doc(db, 'admins', 'legacyAdmin'), { email: 'legacy@example.com' })
     await setDoc(doc(db, 'leaders', 'legacyLeader'), { email: 'legacy-leader@example.com' })
+    // Библиотека: факультетский опубликованный/pending и групповой материалы
+    const libBase = {
+      title: 'Материал', type: 'prep', kind: 'md',
+      subjectId: 'mat-analiz', subjectName: 'Математический анализ',
+      universityName: 'МГУ', faculty: 'ВМК',
+      teacher: null, teacherId: null, studyYear: null, semester: null,
+      visibility: 'faculty', groupId: null, groupName: null,
+      tags: [], url: 'https://storage.example/x.md', storagePath: 'public/materials/student1/x.md',
+      cardsPath: null, testPath: null, cardsUrl: null, testUrl: null,
+      cardsCount: null, testCount: null,
+      authorId: 'student1', authorName: 'Студент', anonymous: false,
+      sourceGroupId: null, favCount: 0, status: 'published',
+      searchText: 'материал', downloads: 0,
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }
+    await setDoc(doc(db, 'publicMaterials', 'facPub'), { ...libBase })
+    await setDoc(doc(db, 'publicMaterials', 'facPending'), { ...libBase, status: 'pending', title: 'Черновик' })
+    await setDoc(doc(db, 'publicMaterials', 'grpPub'), {
+      ...libBase, visibility: 'group', groupId: G1, groupName: '118',
+      url: null, storagePath: 'groups/g1/notes/x.md', title: 'Групповой',
+    })
   })
 }
 
@@ -194,4 +218,156 @@ describe('firestore.rules: группы и роли', () => {
     await assertSucceeds(setDoc(doc(legacyAdmin, 'schedule', 'template'), { group: '118' }, { merge: true }))
     await assertFails(setDoc(doc(student, 'schedule', 'template'), { group: '118' }, { merge: true }))
   })
+  /* --- Библиотека «Очевидно»: видимость, счётчики, переходы, жалобы --- */
+  const asGuest = () => testEnv.unauthenticatedContext().firestore()
+  const asStudent = () => verified('student1', 'student1@example.com').firestore()
+  const asAdmin1 = () => verified('admin1', 'admin1@example.com').firestore()
+  const asOutsider = () => verified('outsider1', 'outsider1@example.com').firestore()
+  const asLegacyAdmin = () => verified('legacyAdmin', 'legacy@example.com').firestore()
+
+  const libDoc = (over = {}) => ({
+    title: 'Новый материал', type: 'prep', kind: 'md',
+    subjectId: 'mat-analiz', subjectName: 'Математический анализ',
+    universityName: 'МГУ', faculty: 'ВМК',
+    teacher: null, teacherId: null, studyYear: null, semester: null,
+    visibility: 'faculty', groupId: null, groupName: null,
+    tags: [], url: 'https://storage.example/y.md', storagePath: 'public/materials/student1/y.md',
+    cardsPath: null, testPath: null, cardsUrl: null, testUrl: null,
+    cardsCount: null, testCount: null,
+    authorId: 'student1', authorName: 'Студент', anonymous: false,
+    sourceGroupId: null, favCount: 0, status: 'pending',
+    searchText: 'новый', downloads: 0,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    ...over,
+  })
+
+  it('библиотека: чтение faculty/group по ролям', async () => {
+    await assertSucceeds(getDoc(doc(asGuest(), 'publicMaterials', 'facPub')))
+    await assertSucceeds(getDoc(doc(asOutsider(), 'publicMaterials', 'facPub')))
+    await assertFails(getDoc(doc(asGuest(), 'publicMaterials', 'facPending')))
+    await assertFails(getDoc(doc(asOutsider(), 'publicMaterials', 'facPending')))
+    await assertSucceeds(getDoc(doc(asStudent(), 'publicMaterials', 'facPending')))
+    await assertSucceeds(getDoc(doc(asLegacyAdmin(), 'publicMaterials', 'facPending')))
+    await assertSucceeds(getDoc(doc(asStudent(), 'publicMaterials', 'grpPub')))
+    await assertSucceeds(getDoc(doc(asAdmin1(), 'publicMaterials', 'grpPub')))
+    await assertFails(getDoc(doc(asOutsider(), 'publicMaterials', 'grpPub')))
+    await assertFails(getDoc(doc(asGuest(), 'publicMaterials', 'grpPub')))
+  })
+
+  it('библиотека: scoped-списки факультета проходят, чужой групповой — нет', async () => {
+    const facQuery = (db) => query(
+      collection(db, 'publicMaterials'),
+      where('visibility', '==', 'faculty'),
+      where('status', '==', 'published'),
+      where('universityName', '==', 'МГУ'),
+      where('faculty', '==', 'ВМК'),
+    )
+    await assertSucceeds(getDocs(facQuery(asGuest())))
+    await assertSucceeds(getDocs(facQuery(asOutsider())))
+    const groupQuery = (db) => query(
+      collection(db, 'publicMaterials'),
+      where('groupId', '==', G1),
+      where('visibility', '==', 'group'),
+    )
+    await assertSucceeds(getDocs(groupQuery(asStudent())))
+    await assertFails(getDocs(groupQuery(asOutsider())))
+    await assertFails(getDocs(groupQuery(asGuest())))
+    const groupFacQuery = (db) => query(
+      collection(db, 'publicMaterials'),
+      where('groupId', '==', G1),
+      where('visibility', '==', 'faculty'),
+      where('status', '==', 'published'),
+    )
+    await assertSucceeds(getDocs(groupFacQuery(asGuest())))
+    const pendingQuery = (db) => query(
+      collection(db, 'publicMaterials'),
+      where('visibility', '==', 'faculty'),
+      where('status', '==', 'pending'),
+    )
+    await assertSucceeds(getDocs(pendingQuery(asLegacyAdmin())))
+    await assertFails(getDocs(pendingQuery(asStudent())))
+  })
+
+  it('библиотека: создание pending студенту можно, published — только админу; групповой — члену и без прямых URL', async () => {
+    await assertSucceeds(setDoc(doc(asStudent(), 'publicMaterials', 'newPending'), libDoc()))
+    await assertFails(setDoc(doc(asStudent(), 'publicMaterials', 'newPub'), libDoc({ status: 'published' })))
+    await assertSucceeds(setDoc(doc(asLegacyAdmin(), 'publicMaterials', 'adminPub'), libDoc({
+      authorId: 'legacyAdmin', status: 'published', storagePath: 'public/materials/legacyAdmin/y.md',
+    })))
+    const groupDoc = libDoc({
+      visibility: 'group', groupId: G1, groupName: '118', status: 'published',
+      url: null, storagePath: 'groups/g1/notes/y.md',
+    })
+    await assertSucceeds(setDoc(doc(asStudent(), 'publicMaterials', 'newGroup'), groupDoc))
+    await assertFails(setDoc(doc(asOutsider(), 'publicMaterials', 'outsiderGroup'), {
+      ...groupDoc, authorId: 'outsider1', storagePath: 'groups/g1/notes/z.md',
+    }))
+    await assertFails(setDoc(doc(asStudent(), 'publicMaterials', 'groupWithUrl'), {
+      ...groupDoc, url: 'https://storage.example/direct.md',
+    }))
+  })
+
+  it('библиотека: счётчики downloads и favCount двигаются только на ±1', async () => {
+    const outsiderDb = asOutsider()
+    await assertSucceeds(updateDoc(doc(outsiderDb, 'publicMaterials', 'facPub'), { downloads: increment(1) }))
+    await assertFails(updateDoc(doc(outsiderDb, 'publicMaterials', 'facPub'), { downloads: increment(5) }))
+    await assertSucceeds(updateDoc(doc(outsiderDb, 'publicMaterials', 'facPub'), { favCount: increment(1) }))
+    await assertFails(updateDoc(doc(outsiderDb, 'publicMaterials', 'facPub'), { favCount: increment(3) }))
+    await assertSucceeds(updateDoc(doc(outsiderDb, 'publicMaterials', 'facPub'), { favCount: increment(-1) }))
+    await assertFails(updateDoc(doc(outsiderDb, 'publicMaterials', 'facPub'), { favCount: increment(-1) }))
+  })
+
+  it('библиотека: переходы видимости group→faculty только в pending, faculty→group только члену', async () => {
+    const studentDb = asStudent()
+    await assertSucceeds(updateDoc(doc(studentDb, 'publicMaterials', 'grpPub'), {
+      visibility: 'faculty', status: 'pending',
+      url: 'https://storage.example/y.md', storagePath: 'public/materials/student1/y.md',
+    }))
+    await assertFails(updateDoc(doc(studentDb, 'publicMaterials', 'grpPub'), {
+      visibility: 'faculty', status: 'published',
+    }))
+    await assertSucceeds(updateDoc(doc(studentDb, 'publicMaterials', 'facPub'), {
+      visibility: 'group', groupId: G1, groupName: '118', status: 'published',
+      url: null, storagePath: 'groups/g1/notes/y.md',
+    }))
+  })
+
+  it('библиотека: жалобы создаёт подтверждённый, читает и ведёт только главный админ', async () => {
+    const studentDb = asStudent()
+    const payload = {
+      materialId: 'facPub', reason: 'Чужие решения целиком', status: 'open',
+      reporterId: 'student1', createdAt: serverTimestamp(),
+    }
+    await assertSucceeds(setDoc(doc(studentDb, 'reports', 'rep1'), payload))
+    await assertFails(setDoc(doc(studentDb, 'reports', 'rep2'), { ...payload, reporterId: 'someoneElse' }))
+    await assertFails(getDocs(collection(studentDb, 'reports')))
+    await assertFails(getDoc(doc(asGuest(), 'reports', 'rep1')))
+    const adminDb = asLegacyAdmin()
+    await assertSucceeds(getDocs(collection(adminDb, 'reports')))
+    await assertSucceeds(updateDoc(doc(adminDb, 'reports', 'rep1'), { status: 'done' }))
+    await assertFails(updateDoc(doc(studentDb, 'reports', 'rep1'), { status: 'done' }))
+  })
+
+  it('библиотека: модерационные уведомления пишет главный админ; обычный в «library» — нет', async () => {
+    const payload = {
+      groupId: 'library', type: 'moderation', title: 'Материал удалён модерацией',
+      body: 'Причина', link: '/library/moderation', actorUid: 'legacyAdmin',
+      createdAt: serverTimestamp(), readAt: null,
+    }
+    await assertSucceeds(setDoc(doc(asLegacyAdmin(), 'users', 'student1', 'notifications', 'mod1'), payload))
+    await assertFails(setDoc(doc(asStudent(), 'users', 'leader1', 'notifications', 'mod2'), {
+      ...payload, actorUid: 'student1', type: 'moderation',
+    }))
+  })
+
+  it('библиотека: клейм факультета правит владелец профиля, чужой — нет', async () => {
+    const studentDb = asStudent()
+    await assertSucceeds(updateDoc(doc(studentDb, 'users', 'student1'), {
+      universityName: 'МГУ', faculty: 'ВМК', universityId: 'msu',
+    }))
+    await assertFails(updateDoc(doc(studentDb, 'users', 'leader1'), {
+      universityName: 'МГУ', faculty: 'ВМК',
+    }))
+  })
+
 })

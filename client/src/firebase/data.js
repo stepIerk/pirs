@@ -557,21 +557,35 @@ export async function fetchFacultySubjectMaterials({ universityName, faculty, su
   ], pageSize, cursor)
 }
 
-/** Библиотечные загрузки конкретной группы (любая видимость, автор — член группы). */
+/** Библиотечные загрузки конкретной группы (групповая видимость — членам;
+    факультетская этой группы — опубликованные). Два scoped-запроса:
+    правила доказывают list только по equality-ограничениям веток. */
 export async function fetchGroupPublicMaterials(groupId) {
   if (!db || !groupId) return []
+  const byId = new Map()
+  const collect = (snap) => { for (const d of snap.docs) byId.set(d.id, { id: d.id, ...d.data(), srcKind: 'library' }) }
   try {
-    const snap = await getDocs(query(
+    const grp = await getDocs(query(
       collection(db, 'publicMaterials'),
       where('groupId', '==', groupId),
+      where('visibility', '==', 'group'),
       orderBy('createdAt', 'desc'),
       limit(100),
     ))
-    return snap.docs.map((d) => ({ id: d.id, ...d.data(), srcKind: 'library' }))
-  } catch (err) {
-    console.error('fetchGroupPublicMaterials:', err)
-    return []
-  }
+    collect(grp)
+  } catch (err) { console.error('fetchGroupPublicMaterials(group):', err) }
+  try {
+    const fac = await getDocs(query(
+      collection(db, 'publicMaterials'),
+      where('groupId', '==', groupId),
+      where('visibility', '==', 'faculty'),
+      where('status', '==', 'published'),
+      orderBy('createdAt', 'desc'),
+      limit(100),
+    ))
+    collect(fac)
+  } catch (err) { console.error('fetchGroupPublicMaterials(faculty):', err) }
+  return [...byId.values()].sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
 }
 
 /** Разовые выборки файлов разделов группы (subjectFiles + notes) для вкладки «Группа».
@@ -638,6 +652,7 @@ export async function fetchPendingPublicMaterials(limitCount = 50) {
   if (!db) return []
   const snap = await getDocs(query(
     collection(db, 'publicMaterials'),
+    where('visibility', '==', 'faculty'),
     where('status', '==', 'pending'),
     orderBy('createdAt', 'asc'),
     limit(limitCount),

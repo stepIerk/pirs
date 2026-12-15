@@ -275,13 +275,13 @@ service cloud.firestore {
               || (request.resource.data.storagePath is string
                   && request.resource.data.storagePath.size() < 300
                   && request.resource.data.storagePath.matches('^groups/' + gid + '/notes/.*$')))
-          && (request.resource.data.sizeBytes == null
+          && (request.resource.data.get('sizeBytes', null) == null
               || (request.resource.data.sizeBytes is number && request.resource.data.sizeBytes >= 0))
-          && (request.resource.data.teacher == null
+          && (request.resource.data.get('teacher', null) == null
               || (request.resource.data.teacher is string && request.resource.data.teacher.size() < 200))
-          && (request.resource.data.universityName == null
+          && (request.resource.data.get('universityName', null) == null
               || (request.resource.data.universityName is string && request.resource.data.universityName.size() < 300))
-          && (request.resource.data.faculty == null
+          && (request.resource.data.get('faculty', null) == null
               || (request.resource.data.faculty is string && request.resource.data.faculty.size() < 300));
         allow update, delete: if isGroupLeaderOrAdmin(gid);
       }
@@ -304,13 +304,13 @@ service cloud.firestore {
                   && request.resource.data.storagePath.size() < 300
                   && (request.resource.data.storagePath.matches('^groups/' + gid + '/notes/.*$')
                       || (gid == 'mgu-vmk-118' && request.resource.data.storagePath.matches('^notes/.*$')))))
-          && (request.resource.data.teacher == null
+          && (request.resource.data.get('teacher', null) == null
               || (request.resource.data.teacher is string && request.resource.data.teacher.size() < 200))
-          && (request.resource.data.sizeBytes == null
+          && (request.resource.data.get('sizeBytes', null) == null
               || (request.resource.data.sizeBytes is number && request.resource.data.sizeBytes >= 0))
-          && (request.resource.data.universityName == null
+          && (request.resource.data.get('universityName', null) == null
               || (request.resource.data.universityName is string && request.resource.data.universityName.size() < 300))
-          && (request.resource.data.faculty == null
+          && (request.resource.data.get('faculty', null) == null
               || (request.resource.data.faculty is string && request.resource.data.faculty.size() < 300));
         allow update, delete: if isGroupLeaderOrAdmin(gid);
       }
@@ -319,7 +319,7 @@ service cloud.firestore {
         allow read: if isMember(gid);
         allow create: if isVerified() && isMember(gid)
           && request.resource.data.keys().hasOnly(['subject', 'url', 'label', 'createdAt', 'lessonKey', 'date', 'teacher'])
-          && (request.resource.data.teacher == null
+          && (request.resource.data.get('teacher', null) == null
               || (request.resource.data.teacher is string && request.resource.data.teacher.size() < 200))
           && request.resource.data.url is string
           && request.resource.data.url.size() > 5 && request.resource.data.url.size() < 500
@@ -364,9 +364,9 @@ service cloud.firestore {
        группы, файлы группы отдаются presigned GET (прямых URL у них нет).
        Pending видят автор и админ приложения. */
     match /publicMaterials/{id} {
-      allow read: if (isSignedIn() && (request.auth.uid == resource.data.authorId || isLegacyAdmin()))
-        || (resource.data.status == 'published' && resource.data.get('visibility', '') == 'faculty')
-        || (resource.data.get('visibility', '') == 'group' && isMember(resource.data.get('groupId', '')));
+      allow read: if (isSignedIn() && (request.auth.uid == resource.data.get('authorId', '') || isLegacyAdmin()))
+        || (resource.data.visibility == 'faculty' && resource.data.status == 'published')
+        || (resource.data.visibility == 'group' && isMember(resource.data.groupId));
       allow create: if isVerified()
         && request.resource.data.keys().hasOnly(['title', 'type', 'kind', 'subjectId', 'subjectName', 'universityName', 'faculty', 'teacher', 'teacherId', 'studyYear', 'semester', 'visibility', 'groupId', 'groupName', 'tags', 'url', 'storagePath', 'cardsPath', 'testPath', 'cardsUrl', 'testUrl', 'cardsCount', 'testCount', 'authorId', 'authorName', 'anonymous', 'sourceGroupId', 'favCount', 'status', 'searchText', 'downloads', 'createdAt', 'updatedAt'])
         && request.resource.data.authorId == request.auth.uid
