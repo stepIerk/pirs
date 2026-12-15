@@ -210,16 +210,7 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
 
   return (
     <div>
-      <div className="faculty-badge">
-        <span className="faculty-badge-icon" aria-hidden="true"><GraduationCap size={17} /></span>
-        <span className="faculty-badge-text">
-          <strong>{universityName}</strong>
-          <span>{faculty}</span>
-        </span>
-      </div>
-
-      <div style={{ marginTop: 10 }}>
-        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
           start={<Search />}
           aria-label="Поиск по материалам факультета"
           placeholder="Поиск по материалам факультета…"
@@ -227,7 +218,14 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
           onValueChange={setFacQuery}
           clearable
           className="w-full"
-        />
+      />
+
+      <div className="faculty-badge">
+        <span className="faculty-badge-icon" aria-hidden="true"><GraduationCap size={20} /></span>
+        <span className="faculty-badge-text">
+          <strong>{universityName}</strong>
+          <span>{faculty}</span>
+        </span>
       </div>
 
       {facResults ? (
