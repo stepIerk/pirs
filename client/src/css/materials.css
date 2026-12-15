@@ -291,17 +291,117 @@
   overflow-wrap: anywhere;
 }
 
+/* Проза материала: Tailwind preflight обнуляет отступы — задаём явно,
+   иначе секции слипаются. scroll-margin — якоря под липкий верх. */
 .library-md {
-  font-size: 15.5px;
-  line-height: 1.65;
+  font-size: 16px;
+  line-height: 1.72;
   overflow-wrap: anywhere;
+  min-width: 0;
 }
 
-.library-md h2, .library-md h3, .library-md h4 { letter-spacing: -0.02em; line-height: 1.25; }
-.library-md pre { overflow-x: auto; padding: 14px; border-radius: 14px; background: var(--surface-soft); }
-.library-md table { display: block; overflow-x: auto; border-collapse: collapse; }
-.library-md th, .library-md td { border: 1px solid var(--line); padding: 6px 10px; }
-.library-md img { max-width: 100%; }
+.library-md > *:first-child { margin-top: 0; }
+.library-md > *:last-child { margin-bottom: 0; }
+
+.library-md h2, .library-md h3, .library-md h4 {
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+  scroll-margin-top: 92px;
+}
+.library-md h2 { font-size: 1.52em; font-weight: 760; margin: 1.9em 0 .7em; }
+.library-md h3 { font-size: 1.26em; font-weight: 720; margin: 1.65em 0 .55em; }
+.library-md h4 { font-size: 1.08em; font-weight: 700; margin: 1.45em 0 .45em; }
+
+.library-md p { margin: 0 0 1.05em; }
+.library-md ul, .library-md ol { margin: 0 0 1.05em; padding-left: 1.45em; }
+.library-md li { margin: .32em 0; }
+.library-md li::marker { color: var(--muted); }
+.library-md li > p { margin: 0; }
+
+.library-md blockquote {
+  margin: 1.3em 0;
+  padding: .15em 0 .15em 1em;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+.library-md blockquote p { margin: 0 0 .6em; }
+.library-md blockquote p:last-child { margin-bottom: 0; }
+
+.library-md hr { border: none; border-top: 1px solid var(--line); margin: 2.1em 0; }
+
+.library-md a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.library-md a:hover { text-decoration-color: var(--text); }
+
+.library-md :not(pre) > code {
+  padding: .12em .38em;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .88em;
+}
+
+.library-md img { max-width: 100%; height: auto; border-radius: 12px; }
+.library-md .katex-display { overflow-x: auto; padding: .35em 0; }
+
+/* Код (MarkdownPre): панель с шапкой языка и кнопкой копирования */
+.code-block {
+  margin: 1.3em 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--surface-soft);
+}
+.code-block-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.code-block-lang { font-weight: 650; letter-spacing: .02em; }
+.code-block-tools { display: inline-flex; align-items: center; gap: 8px; }
+.code-block-auto { opacity: .7; }
+.code-block-copy {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-strong);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.code-block pre { margin: 0; padding: 14px 16px; overflow-x: auto; }
+.code-block pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* Таблицы GFM: горизонтальный скролл внутри рамки, без распирания страницы */
+.table-wrap {
+  overflow-x: auto;
+  margin: 1.2em 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+.table-wrap table { width: 100%; border-collapse: collapse; font-size: .94em; }
+.table-wrap th, .table-wrap td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.table-wrap tr:last-child td { border-bottom: none; }
+.table-wrap th { background: var(--surface-soft); font-weight: 700; }
+.library-md table { border-collapse: collapse; }
+.library-md th, .library-md td { border: 1px solid var(--line); padding: 8px 12px; }
 
 .library-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .library-add-box {
@@ -309,6 +409,347 @@
   padding: 14px 16px;
   border: 1px solid var(--line); border-radius: 18px;
   background: var(--surface-strong);
+}
+
+/* ---------- Главная библиотеки: поиск-триггер, секции, избранное ---------- */
+
+.library-word {
+  margin: 0;
+  font-size: clamp(34px, 8vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.lib-head-sub { margin: 8px 0 0; font-size: 15px; }
+
+/* Поисковое поле-триггер палитры — «герой» главной */
+.lib-search-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 0 10px 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  color: var(--muted);
+  font: inherit;
+  font-size: 15.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.lib-search-btn:hover { color: var(--text); }
+.lib-search-btn kbd {
+  margin-left: auto;
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (pointer: coarse) { .lib-search-btn kbd { display: none; } }
+
+.lib-section { margin-top: 28px; }
+.lib-section-head { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 10px; }
+.lib-section-title { margin: 0; font-size: 17px; font-weight: 760; letter-spacing: -0.02em; }
+.lib-section-count { color: var(--muted); font-size: 13px; font-weight: 650; }
+
+/* Строка материала: контейнер + кнопка-открытие + звезда избранного */
+.library-row-inner {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fav-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--muted);
+  border-radius: 999px;
+}
+.fav-toggle[aria-pressed='true'] { color: var(--amber-on); }
+.fav-toggle:active { transform: scale(.9); }
+.fav-toggle:focus-visible, .library-row-inner:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.lib-row-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--text);
+  border-radius: 0 999px 999px 0;
+  opacity: .55;
+}
+.library-row { position: relative; overflow: hidden; }
+
+@media (max-width: 560px) {
+  .library-type-badge { display: none; }
+  .library-type-badge.lib-badge-keep { display: inline-flex; }
+}
+
+/* «Продолжить чтение»: горизонтальная лента стеклянных карточек */
+.lib-continue {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 12px;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.lib-continue::-webkit-scrollbar { display: none; }
+.lib-continue-card {
+  flex: 0 0 min(282px, 84vw);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px 17px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface-strong) 84%, transparent);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lib-continue-card:active { background: var(--surface-soft); }
+.lib-continue-title {
+  font-weight: 720;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lib-continue-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lib-progress { height: 5px; margin-top: 4px; border-radius: 999px; background: var(--surface-soft); overflow: hidden; }
+.lib-progress span { display: block; height: 100%; background: var(--text); border-radius: 999px; }
+.lib-continue-pct { font-size: 12px; font-weight: 700; color: var(--muted); }
+
+/* ---------- Поиск-палитра (как в «Очевидно»): ⌘K, стрелки, сниппеты ---------- */
+
+.palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 11vh 14px 14px;
+  background: rgba(0, 0, 0, .3);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.palette {
+  width: min(680px, 100%);
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--surface-strong) 90%, transparent);
+  backdrop-filter: blur(26px) saturate(1.6);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .25);
+  overflow: hidden;
+}
+.palette-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 17px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.palette-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text);
+  outline: none;
+}
+.palette-input::placeholder { color: var(--muted); }
+.palette-input-row kbd {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+.palette-results { overflow-y: auto; padding: 8px; overscroll-behavior: contain; }
+.palette-hint, .palette-empty { padding: 20px 14px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.palette-hint p { margin: 0 0 6px; }
+.palette-hint p:last-child { margin-bottom: 0; opacity: .75; }
+.palette-result {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 54px;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.palette-result.is-active { background: var(--surface-soft); }
+.palette-result:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.palette-result-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 1px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+}
+.palette-result-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.palette-result-title { font-weight: 680; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.palette-result-meta { font-size: 12.5px; color: var(--muted); }
+.palette-result-snippet {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.palette-result-enter { flex: none; color: var(--muted); margin-top: 5px; }
+.search-mark {
+  background: color-mix(in srgb, var(--amber) 34%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+@media (pointer: coarse) { .palette-input-row kbd { display: none; } }
+@media (max-width: 640px) {
+  .palette-overlay { padding: 0; align-items: stretch; }
+  .palette { width: 100%; height: 100dvh; max-height: none; border: none; border-radius: 0; }
+}
+
+/* ---------- Оглавление материала: мобильный аккордеон / десктопный сайдбар ---------- */
+
+.library-article-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+.toc-panel {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface-strong) 84%, transparent);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  padding: 10px 12px;
+}
+.toc-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 42px;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 720;
+  color: inherit;
+  cursor: pointer;
+}
+.toc-list { display: flex; flex-direction: column; padding: 4px 0 4px; }
+.toc-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.toc-item[data-level='3'] { padding-left: 23px; font-size: 13px; }
+.toc-item:hover { color: var(--text); background: var(--surface-soft); }
+.toc-item.is-active { color: var(--text); background: var(--surface-soft); font-weight: 680; }
+.toc-item:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+
+@media (max-width: 1023px) {
+  .toc-list.is-collapsed { display: none; }
+}
+@media (min-width: 1024px) {
+  .library-article-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 254px;
+    gap: 30px;
+    align-items: start;
+  }
+  .library-md { grid-column: 1; grid-row: 1; }
+  .toc-panel {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 92px;
+  }
+  .toc-toggle { display: none; }
+  .toc-toggle-label { font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: .02em; padding: 4px 6px 8px; }
+}
+@media (min-width: 1024px) {
+  .toc-toggle-label { display: block; }
+}
+@media (max-width: 1023.98px) {
+  .toc-toggle-label { display: none; }
 }
 
 /* ---------- Тренажёр карточек (порт из «Очевидно», стеклянная поверхность) ---------- */

@@ -12,7 +12,9 @@
  *   { action: 'put-public', idToken, fileName, contentType } → { url, key, publicUrl }
  *     — публичная библиотека: только подтверждённый email;
  *       ключ: public/materials/{uid}/<ts>-<имя>.
- *   { action: 'acl-public', key, idToken } → { url }
+ *   { action: 'acl-public', key, idToken } → { ok }
+ *     — серверно ставит ACL public-read (pre-sign с x-amz-acl ломается
+ *       о подпись заголовков в Yandex S3).
  *     — pre-signed PUT ACL public-read на объект префикса public/materials/{uid}/:
  *       после загрузки клиент ставит ACL, и файл читается по прямой ссылке
  *       publicUrl без открытия доступа ко всему бакету.
@@ -285,12 +287,17 @@ export const handler = async (event) => {
     if (!allowed) return response(403, { error: 'Удаление доступно только автору или администратору приложения' })
 
     if (body.action === 'acl-public') {
-      const url = await getSignedUrl(
-        getS3(),
-        new PutObjectAclCommand({ Bucket: bucket, Key: key, ACL: 'public-read' }),
-        { expiresIn: PRESIGN_TTL },
-      )
-      return response(200, { url })
+      // Исполняем серверно: pre-signed PUT с x-amz-acl не работает — SDK
+      // presigner выносит заголовок из подписи, и Yandex режет запрос
+      // («headers present in the request which were not signed»).
+      // У ключа функции прав достаточно (ту же учётку использует
+      // delete-group-files).
+      try {
+        await getS3().send(new PutObjectAclCommand({ Bucket: bucket, Key: key, ACL: 'public-read' }))
+        return response(200, { ok: true })
+      } catch (err) {
+        return response(500, { error: `Установка ACL не удалась: ${err.message}` })
+      }
     }
 
     const url = await getSignedUrl(

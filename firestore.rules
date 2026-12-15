@@ -152,6 +152,16 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time;
         allow delete: if isSignedIn() && request.auth.uid == uid;
       }
+
+      // Избранные материалы библиотеки: только владелец.
+      match /favorites/{id} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['materialId', 'createdAt'])
+          && request.resource.data.materialId is string
+          && request.resource.data.materialId.size() > 0 && request.resource.data.materialId.size() < 200;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
     }
 
     // Резервация уникальных адресов групп

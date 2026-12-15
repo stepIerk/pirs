@@ -557,6 +557,7 @@ const GUEST_KEYS = {
   tests: 'pirs:test-progress:v1',
   activity: 'pirs:activity-days:v1',
   reading: 'pirs:reading-progress:v1',
+  favorites: 'pirs:favorites:v1',
 }
 
 function readGuest(key, fallback) {
@@ -578,6 +579,7 @@ const studyCache = {
   tests: new Map(), // `${uid}:${materialId}` -> progress | null
   activity: new Map(), // uid|'guest' -> string[]
   reading: new Map(), // `${uid}:${materialId}` -> progress | null
+  favorites: new Map(), // uid|'guest' -> Set<materialId>
 }
 
 function serverUid(uid) {
@@ -817,6 +819,7 @@ function normalizeReading(raw) {
     headingText: typeof raw.headingText === 'string' && raw.headingText ? raw.headingText : null,
     page,
     pages: Number.isInteger(raw.pages) && raw.pages > 0 ? raw.pages : null,
+    updatedAt: raw.updatedAt ?? null,
   }
 }
 
@@ -869,6 +872,90 @@ export function saveReadingProgress(uid, materialId, patch) {
     pages: Number.isInteger(patch.pages) && patch.pages > 0 ? patch.pages : (prev?.pages ?? null),
     updatedAt: serverTimestamp(),
   }, { merge: true }).catch((err) => console.error('readingProgress save:', err))
+}
+
+/** Весь прогресс чтения разом — для бейджей и «продолжить чтение» на главной
+    библиотеки: { [materialId]: progress }. Заодно греет кэш одиночных чтений. */
+export async function fetchAllReadingProgress(uid) {
+  const suid = serverUid(uid)
+  if (!suid) {
+    const all = readGuest(GUEST_KEYS.reading, {})
+    const out = {}
+    for (const [mid, v] of Object.entries(all)) {
+      const n = normalizeReading(v)
+      if (n) out[mid] = n
+    }
+    return out
+  }
+  try {
+    const snap = await getDocs(collection(db, 'users', suid, 'readingProgress'))
+    const out = {}
+    for (const d of snap.docs) {
+      const data = d.data()
+      const mid = data.materialId || d.id
+      const n = normalizeReading(data)
+      if (n && mid) {
+        out[mid] = n
+        studyCache.reading.set(`${uid}:${mid}`, n)
+      }
+    }
+    return out
+  } catch (err) {
+    console.error('allReadingProgress load:', err)
+    return {}
+  }
+}
+
+/* ------------------------- Избранное библиотеки -------------------------
+   users/{uid}/favorites/{materialKey}  { materialId, createdAt }
+   Гость — localStorage. Оптимистично обновляет кэш сессии.               */
+
+/** Множество materialId избранного. */
+export async function fetchFavorites(uid) {
+  const key = uid ?? 'guest'
+  if (studyCache.favorites.has(key)) return new Set(studyCache.favorites.get(key))
+  const suid = serverUid(uid)
+  const result = new Set()
+  if (suid) {
+    try {
+      const snap = await getDocs(collection(db, 'users', suid, 'favorites'))
+      for (const d of snap.docs) {
+        const mid = d.data().materialId || d.id
+        if (mid) result.add(mid)
+      }
+    } catch (err) {
+      console.error('favorites load:', err)
+    }
+  } else {
+    const all = readGuest(GUEST_KEYS.favorites, {})
+    for (const [mid, on] of Object.entries(all)) if (on) result.add(mid)
+  }
+  studyCache.favorites.set(key, new Set(result))
+  return result
+}
+
+/** Ставит/снимает избранное (оптимистично в кэше сессии). */
+export function setFavorite(uid, materialId, on) {
+  if (!materialId) return Promise.resolve()
+  const key = uid ?? 'guest'
+  const cached = studyCache.favorites.get(key)
+  if (cached) {
+    if (on) cached.add(materialId)
+    else cached.delete(materialId)
+  }
+  const suid = serverUid(uid)
+  if (!suid) {
+    const all = readGuest(GUEST_KEYS.favorites, {})
+    if (on) all[materialId] = true
+    else delete all[materialId]
+    writeGuest(GUEST_KEYS.favorites, all)
+    return Promise.resolve()
+  }
+  const ref = doc(db, 'users', suid, 'favorites', studyKey(materialId))
+  return on
+    ? setDoc(ref, { materialId: String(materialId).slice(0, 200), createdAt: serverTimestamp() })
+        .catch((err) => console.error('favorite set:', err))
+    : deleteDoc(ref).catch((err) => console.error('favorite unset:', err))
 }
 
 /** Документ группового файла (папка предмета или конспект урока) для
@@ -1056,7 +1143,7 @@ export async function deleteAccount({ password } = {}) {
   }
 
   // Собственные подколлекции пользователя.
-  for (const name of ['cardProgress', 'testProgress', 'activity', 'readingProgress', 'notifications', 'devices', 'memberships']) {
+  for (const name of ['cardProgress', 'testProgress', 'activity', 'readingProgress', 'favorites', 'notifications', 'devices', 'memberships']) {
     await deleteCollectionInBatches(collection(db, 'users', uid, name))
       .catch((err) => console.error(`user subcollection ${name}:`, err))
   }

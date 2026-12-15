@@ -178,16 +178,25 @@ async function main() {
     if (!res.ok) throw new Error(`presigner put-public ${file.rel}: ${data.error || res.status}`)
     const put = await fetch(data.url, { method: 'PUT', headers: { 'Content-Type': file.contentType }, body: file.buffer })
     if (!put.ok) throw new Error(`Загрузка ${file.rel} в хранилище не удалась: HTTP ${put.status}`)
-    // ACL public-read на объект — иначе по прямой ссылке будет 403.
-    const aclRes = await fetch(`${presignerUrl}/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'acl-public', key: data.key, idToken }),
-    })
-    const aclData = await aclRes.json().catch(() => ({}))
-    if (!aclRes.ok) throw new Error(`presigner acl-public ${file.rel}: ${aclData.error || aclRes.status}`)
-    const acl = await fetch(aclData.url, { method: 'PUT', headers: { 'x-amz-acl': 'public-read' } })
-    if (!acl.ok) throw new Error(`Установка публичного доступа на ${file.rel} не удалась: HTTP ${acl.status}`)
+    // Публичный доступ: ACL ставим best-effort (у деплойнутого presigner
+    // pre-signed PUT с x-amz-acl режется Yandex'ом по подписи заголовков;
+    // новый presigner исполняет ACL сам). Реальный критерий — прямой GET
+    // по publicUrl: политика бакета на public/* объект уже отдаёт.
+    try {
+      const aclRes = await fetch(`${presignerUrl}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'acl-public', key: data.key, idToken }),
+      })
+      const aclData = await aclRes.json().catch(() => ({}))
+      if (aclData.url) {
+        await fetch(aclData.url, { method: 'PUT', headers: { 'x-amz-acl': 'public-read' } }).catch(() => {})
+      }
+    } catch { /* best-effort: решает проверка GET ниже */ }
+    const pub = await fetch(data.publicUrl).catch(() => null)
+    if (!pub?.ok) {
+      throw new Error(`Файл ${file.rel} загрузился, но не читается по публичной ссылке (HTTP ${pub?.status ?? 'нет ответа'}). Проверьте политику бакета: нужно публичное чтение префикса public/*`)
+    }
     return data
   }
 

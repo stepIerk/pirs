@@ -69,11 +69,18 @@ export async function uploadPublicFile(file, { idToken } = {}) {
     body: file,
   })
   if (!upload.ok) throw new Error('Не удалось загрузить файл в хранилище')
-  // Файл должен читаться по прямой ссылке: ставим ACL public-read на объект.
-  // Бакет при этом остаётся приватным — открыты только файлы префикса public/.
-  const { url: aclUrl } = await callPresigner({ action: 'acl-public', key, idToken })
-  const acl = await fetch(aclUrl, { method: 'PUT', headers: { 'x-amz-acl': 'public-read' } })
-  if (!acl.ok) throw new Error('Файл загрузился, но хранилище не дало открыть публичный доступ к нему')
+  // Публичность обеспечивают политика бакета на префикс public/* и ACL
+  // public-read (ставит presigner серверно). Ошибка ACL загрузку НЕ
+  // блокирует: файл уже в хранилище; раньше битый pre-signed ACL
+  // (Yandex: «headers not signed») ронял вообще всякую публичную загрузку.
+  try {
+    const aclData = await callPresigner({ action: 'acl-public', key, idToken })
+    if (aclData?.url) {
+      await fetch(aclData.url, { method: 'PUT', headers: { 'x-amz-acl': 'public-read' } })
+    }
+  } catch (err) {
+    console.warn('acl-public:', err)
+  }
   return { key, publicUrl }
 }
 

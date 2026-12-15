@@ -1,7 +1,6 @@
-/* eslint-disable react-refresh/only-export-components -- TYPE_LABELS нужен обеим страницам библиотеки */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, BookOpenText, ChevronLeft, ChevronRight, Download, FileCheck, FileText, FlipHorizontal, Library, Link2, Plus, Search, ShieldCheck, Zap } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, Download, FileCheck, FileText, FlipHorizontal, Link2, ListTree, Plus, Search, ShieldCheck, Star, Zap } from 'lucide-react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
@@ -10,26 +9,19 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import {
   fetchPublicMaterials, fetchPublicMaterial, fetchPendingPublicMaterials, addPublicMaterial, addLessonLink, bumpPublicDownloads,
-  fetchReadingProgress, saveReadingProgress,
+  fetchReadingProgress, saveReadingProgress, fetchAllReadingProgress, fetchFavorites, setFavorite,
 } from '../firebase/data'
 import { uploadPublicFile, MAX_NOTE_SIZE } from '../firebase/yandexStorage'
 import { useAuth } from '../context/AuthContext'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import Markdown from '../components/library/Markdown.jsx'
+import SearchPalette from '../components/library/SearchPalette.jsx'
 import { parseCards } from '../components/library/cards.js'
 import { parseTests } from '../components/library/tests.js'
+import { TYPE_LABELS } from '../components/library/typeLabels.js'
 import subjectsData from '../data/subjects.json'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
-
-export const TYPE_LABELS = {
-  colloquium: 'Коллоквиум',
-  exam: 'Экзамен',
-  kr: 'Контрольная',
-  lectures: 'Лекции',
-  table: 'Таблица',
-  other: 'Прочее',
-}
 
 function formatDate(ts) {
   const d = ts?.toDate?.() ?? (ts ? new Date(ts) : null)
@@ -38,12 +30,15 @@ function formatDate(ts) {
     : ''
 }
 
-/* Индекс для поиска: название/предмет/автор/теги + очищенный текст MD */
-function searchHaystack(m) {
-  return [m.title, m.subjectName, m.authorName, m.teacher, m.universityName, m.faculty, ...(m.tags ?? []), m.searchText]
-    .filter(Boolean).join(' ').toLowerCase()
+/* Текст заголовка без скрытой MathML-аннотации KaTeX (иначе в оглавление
+   и прогресс чтения попадает сырой TeX-мусор вида «∫xn dx=…\displaystyle…»). */
+function headingPlainText(h) {
+  const clone = h.cloneNode(true)
+  clone.querySelectorAll('.katex-mathml').forEach((el) => el.remove())
+  return clone.textContent.replace(/\s+/g, ' ').trim()
 }
 
+/* Индекс для поиска собирается в палитре (SearchPalette) из этих же строк. */
 async function mdSearchText(file) {
   if (!file || file.size > 2 * 1024 * 1024) return null
   try {
@@ -59,15 +54,52 @@ function KindIcon({ kind }) {
   return <BookOpenText size={18} aria-hidden="true" />
 }
 
+function LibraryRow({ m, fav, pct, onToggleFav, onOpen }) {
+  const meta = [TYPE_LABELS[m.type], m.teacher, formatDate(m.createdAt)].filter(Boolean).join(' · ')
+  return (
+    <div className="library-row">
+      <button type="button" className="library-row-inner" onClick={onOpen} aria-label={m.title}>
+        <span className="subject-card-icon" aria-hidden="true"><KindIcon kind={m.kind} /></span>
+        <span className="subject-card-text">
+          <span className="subject-card-name">{m.title}</span>
+          {meta && <span className="subject-card-meta">{meta}</span>}
+        </span>
+        {(m.cardsUrl || m.kind === 'cards' || m.cardsCount > 0) && (
+          <span className="library-type-badge lib-badge-keep">
+            Карточки{m.cardsCount ? ` · ${m.cardsCount}` : ''}
+          </span>
+        )}
+        {(m.testUrl || m.kind === 'test' || m.testCount > 0) && (
+          <span className="library-type-badge">
+            Тест{m.testCount ? ` · ${m.testCount}` : ''}
+          </span>
+        )}
+      </button>
+      <button
+        type="button"
+        className="fav-toggle"
+        aria-pressed={fav}
+        aria-label={fav ? 'Убрать из избранного' : 'Добавить в избранное'}
+        onClick={onToggleFav}
+      >
+        <Star size={19} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />
+      </button>
+      {pct > 0 && <span className="lib-row-progress" style={{ width: `${pct}%` }} aria-hidden="true" />}
+    </div>
+  )
+}
+
 /* ------------------------------- Список ------------------------------- */
 
 export default function LibraryPage() {
   const navigate = useNavigate()
   const { user, isLegacyAdmin } = useAuth()
+  const uid = user?.uid ?? null
   const [items, setItems] = useState(null)
-  const [query, setQuery] = useState('')
-  const [type, setType] = useState('all')
   const [pendingCount, setPendingCount] = useState(0)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [favorites, setFavorites] = useState(() => new Set())
+  const [readingMap, setReadingMap] = useState({})
 
   // Очередь модерации — один разовый запрос только для админа приложения.
   useEffect(() => {
@@ -87,50 +119,82 @@ export default function LibraryPage() {
     return () => { cancelled = true }
   }, [])
 
-  const typeOptions = useMemo(() => {
-    const present = new Set((items ?? []).map((m) => m.type).filter(Boolean))
-    return [
-      { value: 'all', label: 'Все' },
-      ...Object.entries(TYPE_LABELS)
-        .filter(([value]) => present.has(value))
-        .map(([value, label]) => ({ value, label })),
-    ]
+  // Избранное и прогресс чтения — звёзды, бейджи и «продолжить чтение».
+  useEffect(() => {
+    let cancelled = false
+    fetchFavorites(uid).then((s) => { if (!cancelled) setFavorites(s) }).catch(() => {})
+    fetchAllReadingProgress(uid).then((m) => { if (!cancelled) setReadingMap(m) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [uid])
+
+  // ⌘K / Ctrl+K — поиск-палитра.
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (items) setPaletteOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [items])
 
-  const visible = useMemo(() => {
-    if (!items) return []
-    const q = query.trim().toLowerCase()
-    return items.filter((m) => {
-      if (type !== 'all' && m.type !== type) return false
-      if (q && !searchHaystack(m).includes(q)) return false
-      return true
+  const toggleFavorite = (id) => {
+    const on = !favorites.has(id)
+    setFavorites((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
     })
-  }, [items, query, type])
+    setFavorite(uid, id, on)
+  }
+
+  const sections = useMemo(() => {
+    if (!items) return []
+    const bySubject = new Map()
+    for (const m of items) {
+      const subj = (m.subjectName || '').trim() || 'Без предмета'
+      if (!bySubject.has(subj)) bySubject.set(subj, [])
+      bySubject.get(subj).push(m)
+    }
+    const subjectSections = [...bySubject.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'ru'))
+      .map(([subject, rows]) => ({ subject, rows }))
+    const favRows = items.filter((m) => favorites.has(m.id))
+    return favRows.length
+      ? [{ subject: 'Избранное', rows: favRows, fav: true }, ...subjectSections]
+      : subjectSections
+  }, [items, favorites])
+
+  const continueItems = useMemo(() => {
+    if (!items) return []
+    const ts = (v) => v?.toDate?.()?.getTime() ?? (typeof v?.seconds === 'number' ? v.seconds * 1000 : 0)
+    return items
+      .filter((m) => { const p = readingMap[m.id]; return p && p.pct > 0 && p.pct < 100 })
+      .sort((a, b) => ts(readingMap[b.id]?.updatedAt) - ts(readingMap[a.id]?.updatedAt))
+      .slice(0, 10)
+  }, [items, readingMap])
 
   if (!items) return <LoadingScreen label="Загрузка библиотеки" />
 
   return (
     <div className="wrap page-materials">
-      <header className="page-head">
-        <span className="page-head-icon" aria-hidden="true"><Library /></span>
-        <div className="page-head-text">
-          <h1>Библиотека</h1>
-          <p>Публичные материалы для подготовки</p>
-        </div>
+      <header className="lib-head">
+        <h1 className="library-word">Очевидно</h1>
+        <p className="muted lib-head-sub">Материалы для подготовки — по предметам, с карточками и тестами</p>
       </header>
 
-      <div className="materials-toolbar">
-        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
-            start={<Search />}
-            aria-label="Поиск по библиотеке"
-            placeholder="Поиск по материалам…"
-            value={query}
-            onValueChange={setQuery}
-            clearable
-            className="w-full"
-          />
-        </div>
+      <button type="button" className="lib-search-btn" onClick={() => setPaletteOpen(true)}>
+        <Search size={18} aria-hidden="true" />
+        <span>Поиск по материалам</span>
+        <kbd aria-hidden="true">⌘K</kbd>
+      </button>
+
+      <div className="library-actions" style={{ marginTop: 12 }}>
+        <GlassButton icon={<Zap size={15} aria-hidden="true" />} onClick={() => navigate('/library/training')}>
+          Ежедневная тренировка
+        </GlassButton>
         <GlassButton
           material="tinted"
           className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
@@ -139,12 +203,6 @@ export default function LibraryPage() {
         >
           Выложить материал
         </GlassButton>
-      </div>
-
-      <div className="library-actions">
-        <GlassButton icon={<Zap size={15} aria-hidden="true" />} onClick={() => navigate('/library/training')}>
-          Ежедневная тренировка
-        </GlassButton>
         {isLegacyAdmin && (
           <GlassButton icon={<ShieldCheck size={15} aria-hidden="true" />} onClick={() => navigate('/library/moderation')}>
             Модерация{pendingCount > 0 ? ` (${pendingCount})` : ''}
@@ -152,55 +210,67 @@ export default function LibraryPage() {
         )}
       </div>
 
-      {typeOptions.length > 2 && (
-        <GlassTabs
-          aria-label="Тип материала"
-          size="sm"
-          className="w-full [&>*]:flex-1"
-          options={typeOptions}
-          value={type}
-          onValueChange={setType}
-        />
+      {continueItems.length > 0 && (
+        <section className="lib-section" aria-label="Продолжить чтение">
+          <div className="lib-section-head">
+            <h2 className="lib-section-title">Продолжить чтение</h2>
+          </div>
+          <div className="lib-continue">
+            {continueItems.map((m) => {
+              const p = readingMap[m.id]
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="lib-continue-card"
+                  onClick={() => navigate(`/library/${m.id}`)}
+                >
+                  <span className="lib-continue-title">{m.title}</span>
+                  <span className="lib-continue-meta">
+                    {[m.subjectName, p?.headingText].filter(Boolean).join(' · ')}
+                  </span>
+                  <span className="lib-progress" aria-hidden="true"><span style={{ width: `${p.pct}%` }} /></span>
+                  <span className="lib-continue-pct">{p.pct}% прочитано</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
       )}
 
-      {visible.length === 0 ? (
-        <p className="mat-empty-page">
-          {items.length === 0
-            ? 'Библиотека пока пуста — выложите первый материал.'
-            : 'Ничего не найдено — попробуйте другой запрос.'}
-        </p>
+      {items.length === 0 ? (
+        <p className="mat-empty-page">Библиотека пока пуста — выложите первый материал.</p>
       ) : (
-        <div className="mat-list">
-          {visible.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className="library-row"
-              onClick={() => navigate(`/library/${m.id}`)}
-            >
-              <span className="subject-card-icon" aria-hidden="true"><KindIcon kind={m.kind} /></span>
-              <span className="subject-card-text">
-                <span className="subject-card-name">{m.title}</span>
-                <span className="subject-card-meta">
-                  {[m.subjectName, m.authorName, formatDate(m.createdAt)].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-              {(m.cardsUrl || m.kind === 'cards' || m.cardsCount > 0) && (
-                <span className="library-type-badge">
-                  Карточки{m.cardsCount ? ` · ${m.cardsCount}` : ''}
-                </span>
-              )}
-              {(m.testUrl || m.kind === 'test' || m.testCount > 0) && (
-                <span className="library-type-badge">
-                  Тест{m.testCount ? ` · ${m.testCount}` : ''}
-                </span>
-              )}
-              {TYPE_LABELS[m.type] && (
-                <span className="library-type-badge">{TYPE_LABELS[m.type]}</span>
-              )}
-            </button>
-          ))}
-        </div>
+        sections.map((s) => (
+          <section key={s.subject} className="lib-section" aria-label={s.subject}>
+            <div className="lib-section-head">
+              {s.fav && <Star size={16} fill="currentColor" aria-hidden="true" style={{ color: 'var(--amber-on)' }} />}
+              <h2 className="lib-section-title">{s.subject}</h2>
+              <span className="lib-section-count">{s.rows.length}</span>
+            </div>
+            <div className="mat-list">
+              {s.rows.map((m) => (
+                <LibraryRow
+                  key={`${s.subject}:${m.id}`}
+                  m={m}
+                  fav={favorites.has(m.id)}
+                  pct={readingMap[m.id]?.pct ?? 0}
+                  onToggleFav={() => toggleFavorite(m.id)}
+                  onOpen={() => navigate(`/library/${m.id}`)}
+                />
+              ))}
+            </div>
+          </section>
+        ))
+      )}
+
+      {paletteOpen && (
+        <SearchPalette
+          items={items}
+          favorites={favorites}
+          onOpen={(id) => { setPaletteOpen(false); navigate(`/library/${id}`) }}
+          onClose={() => setPaletteOpen(false)}
+        />
       )}
     </div>
   )
@@ -264,6 +334,13 @@ export function LibraryMaterialPage() {
   const articleRef = useRef(null)
   const [reading, setReading] = useState(null)
   const [livePct, setLivePct] = useState(0)
+  const [favSet, setFavSet] = useState(() => new Set())
+  const [tocItems, setTocItems] = useState([])
+  const [activeHeading, setActiveHeading] = useState(null)
+  const [tocOpen, setTocOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [paletteItems, setPaletteItems] = useState(null)
+  const isFav = favSet.has(materialId)
 
   useEffect(() => {
     let cancelled = false
@@ -281,7 +358,7 @@ export function LibraryMaterialPage() {
     fetch(fileUrl)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((t) => { if (!cancelled) setText(t) })
-      .catch(() => { if (!cancelled) setTextError('Не удалось загрузить текст материала — откройте файл по ссылке ниже.') })
+      .catch(() => { if (!cancelled) setTextError('Не удалось загрузить текст материала — скачайте файл кнопкой выше.') })
     return () => { cancelled = true }
   }, [material, fileUrl])
 
@@ -294,6 +371,47 @@ export function LibraryMaterialPage() {
       .catch(() => {})
     return () => { cancelled = true }
   }, [material, uid])
+
+  // Избранное: своё множество (для кнопки и звёзд в палитре).
+  useEffect(() => {
+    let cancelled = false
+    fetchFavorites(uid).then((s) => { if (!cancelled) setFavSet(s) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [uid])
+
+  const toggleFav = () => {
+    const on = !isFav
+    setFavSet((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(materialId)
+      else next.delete(materialId)
+      return next
+    })
+    setFavorite(uid, materialId, on)
+  }
+
+  // Оглавление: заголовки h2/h3 отрендеренной статьи (id ставит rehypeSlug).
+  useEffect(() => {
+    if (text == null) return
+    const root = articleRef.current
+    if (!root) return
+    const items = [...root.querySelectorAll('h2, h3')]
+      .map((h) => ({
+        id: h.id,
+        text: headingPlainText(h),
+        level: h.tagName === 'H3' ? 3 : 2,
+      }))
+      .filter((i) => i.id && i.text)
+    setTocItems(items)
+  }, [text])
+
+  // Список для палитры подгружаем при открытии (кэш публичного списка — в data.js).
+  useEffect(() => {
+    if (!paletteOpen || paletteItems) return undefined
+    let cancelled = false
+    fetchPublicMaterials().then((rows) => { if (!cancelled) setPaletteItems(rows) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [paletteOpen, paletteItems])
 
   useEffect(() => {
     if (!material || material.kind !== 'md' || text == null) return undefined
@@ -318,11 +436,12 @@ export function LibraryMaterialPage() {
         for (const heading of root.querySelectorAll('h2, h3, h4')) {
           if (heading.getBoundingClientRect().top <= 110) {
             headingId = heading.id || headingId
-            headingText = heading.textContent.replace(/\s+/g, ' ').trim() || headingText
+            headingText = headingPlainText(heading) || headingText
           }
         }
       }
       latest = { pct, headingId, headingText }
+      setActiveHeading(headingId)
       if (timer) window.clearTimeout(timer)
       timer = window.setTimeout(flushSave, 500)
     }
@@ -388,7 +507,7 @@ export function LibraryMaterialPage() {
       const byId = saved.headingId ? document.getElementById(saved.headingId) : null
       const byText = !byId && saved.headingText
         ? [...root.querySelectorAll('h2, h3, h4')].find(
-          (h) => h.textContent.replace(/\s+/g, ' ').trim() === saved.headingText,
+          (h) => headingPlainText(h) === saved.headingText,
         )
         : null
       const target = byId ?? byText
@@ -406,6 +525,20 @@ export function LibraryMaterialPage() {
     <div className="wrap page-materials">
       <div className="subject-page-head">
         <GlassButton icon={<ArrowLeft />} onClick={() => navigate('/library')}>В библиотеку</GlassButton>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <GlassButton
+            icon={<Search size={17} aria-hidden="true" />}
+            aria-label="Поиск по библиотеке"
+            onClick={() => setPaletteOpen(true)}
+          />
+          <GlassButton
+            icon={<Star size={17} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />}
+            aria-label={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
+            aria-pressed={isFav}
+            style={isFav ? { color: 'var(--amber-on)' } : undefined}
+            onClick={toggleFav}
+          />
+        </div>
       </div>
 
       <header className="library-detail-head">
@@ -473,7 +606,47 @@ export function LibraryMaterialPage() {
           ? <p className="muted">Загружаем текст…</p>
           : textError
             ? <p className="form-error">{textError}</p>
-            : <div className="library-md" ref={articleRef}><Markdown source={text} /></div>
+            : (
+              <div className="library-article-layout">
+                {tocItems.length > 1 && (
+                  <aside className="toc-panel" aria-label="Содержание">
+                    <button
+                      type="button"
+                      className="toc-toggle"
+                      aria-expanded={tocOpen}
+                      onClick={() => setTocOpen((v) => !v)}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <ListTree size={16} aria-hidden="true" /> Содержание
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        style={{ transform: tocOpen ? 'rotate(180deg)' : undefined }}
+                      />
+                    </button>
+                    <span className="toc-toggle-label" aria-hidden="true">Содержание</span>
+                    <nav className={tocOpen ? 'toc-list' : 'toc-list is-collapsed'} aria-label="Разделы материала">
+                      {tocItems.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          data-level={item.level}
+                          className={`toc-item${activeHeading === item.id ? ' is-active' : ''}`}
+                          onClick={() => {
+                            document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                            setTocOpen(false)
+                          }}
+                        >
+                          {item.text}
+                        </button>
+                      ))}
+                    </nav>
+                  </aside>
+                )}
+                <div className="library-md" ref={articleRef}><Markdown source={text} /></div>
+              </div>
+            )
       )}
       {(material.kind === 'cards' || material.kind === 'test') && (
         <p className="muted">
@@ -502,6 +675,15 @@ export function LibraryMaterialPage() {
             <GlassButton disabled={!groupId} onClick={addToGroup}>В материалы группы</GlassButton>
           )}
         </div>
+      )}
+
+      {paletteOpen && paletteItems && (
+        <SearchPalette
+          items={paletteItems}
+          favorites={favSet}
+          onOpen={(id) => { setPaletteOpen(false); if (id !== materialId) navigate(`/library/${id}`) }}
+          onClose={() => setPaletteOpen(false)}
+        />
       )}
     </div>
   )
