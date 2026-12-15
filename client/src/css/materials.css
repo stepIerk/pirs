@@ -421,6 +421,13 @@
   line-height: 1;
 }
 
+.lib-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .lib-head-sub { margin: 8px 0 0; font-size: 15px; }
 
 /* Поисковое поле-триггер палитры — «герой» главной */
@@ -617,6 +624,23 @@
   font-size: 11px;
   font-weight: 600;
 }
+/* Явное закрытие палитры: на мобильных панель во весь экран, Esc нет —
+   без этой кнопки палитру закрыть нечем. */
+.palette-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px -6px 0;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--muted);
+  cursor: pointer;
+}
+.palette-close:active { transform: scale(.92); color: var(--text); }
+.palette-close:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .palette-results { overflow-y: auto; padding: 8px; overscroll-behavior: contain; }
 .palette-hint, .palette-empty { padding: 20px 14px; color: var(--muted); font-size: 14px; line-height: 1.55; }
 .palette-hint p { margin: 0 0 6px; }

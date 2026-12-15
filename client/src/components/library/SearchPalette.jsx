@@ -2,7 +2,7 @@
    подсветка совпадений, сниппет из текста материала.
    Открытие — кнопка-триггер на главной или ⌘K/Ctrl+K (слушатель в родителе). */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CornerDownLeft, FileText, Link2, BookOpenText, Search, Star } from 'lucide-react'
+import { CornerDownLeft, FileText, Link2, BookOpenText, Search, Star, X } from 'lucide-react'
 import { TYPE_LABELS } from './typeLabels.js'
 
 function KindIcon({ kind }) {
@@ -157,6 +157,14 @@ export default function SearchPalette({ items, favorites, onOpen, onClose }) {
             onChange={(event) => { setQuery(event.target.value); setActive(0) }}
             aria-label="Поисковый запрос"
           />
+          <button
+            type="button"
+            className="palette-close"
+            aria-label="Закрыть поиск"
+            onClick={onClose}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
           <kbd>Esc</kbd>
         </div>
         <div className="palette-results" ref={listRef}>

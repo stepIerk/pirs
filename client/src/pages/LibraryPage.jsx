@@ -181,8 +181,13 @@ export default function LibraryPage() {
   return (
     <div className="wrap page-materials">
       <header className="lib-head">
-        <h1 className="library-word">Очевидно</h1>
-        <p className="muted lib-head-sub">Материалы для подготовки — по предметам, с карточками и тестами</p>
+        <div>
+          <h1 className="library-word">Очевидно</h1>
+          <p className="muted lib-head-sub">Материалы для подготовки — по предметам, с карточками и тестами</p>
+        </div>
+        <GlassButton icon={<ArrowLeft size={15} aria-hidden="true" />} onClick={() => navigate('/')}>
+          В Pirs
+        </GlassButton>
       </header>
 
       <button type="button" className="lib-search-btn" onClick={() => setPaletteOpen(true)}>
