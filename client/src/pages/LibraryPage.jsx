@@ -1,24 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, Download, FileCheck, FileText, FlipHorizontal, Link2, ListTree, Plus, Search, ShieldCheck, Star, Zap } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, Download, FileCheck, Flag, FlipHorizontal, Link2, ListTree, Lock, Plus, Search, Share2, Star } from 'lucide-react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import {
-  fetchPublicMaterials, fetchPublicMaterial, fetchPendingPublicMaterials, addPublicMaterial, addLessonLink, bumpPublicDownloads,
-  fetchReadingProgress, saveReadingProgress, fetchAllReadingProgress, fetchFavorites, setFavorite,
+  fetchPublicMaterials, fetchPublicMaterial, addPublicMaterial, addLessonLink, bumpPublicDownloads,
+  fetchReadingProgress, saveReadingProgress, fetchFavorites, setFavorite,
+  submitReport, setMaterialVisibility, subjectIdOf, teacherIdOf, fetchMyClaim,
 } from '../firebase/data'
-import { uploadPublicFile, MAX_NOTE_SIZE } from '../firebase/yandexStorage'
+import { fetchGroupMeta } from '../firebase/groups'
+import { uploadPublicFile, uploadNoteFile, resolveMaterialFileUrl, MAX_NOTE_SIZE } from '../firebase/yandexStorage'
 import { useAuth } from '../context/AuthContext'
+import { askConfirm } from '../components/ConfirmDialog.jsx'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import Markdown from '../components/library/Markdown.jsx'
 import SearchPalette from '../components/library/SearchPalette.jsx'
 import { parseCards } from '../components/library/cards.js'
 import { parseTests } from '../components/library/tests.js'
-import { TYPE_LABELS } from '../components/library/typeLabels.js'
+import { TYPE_LABELS, typeLabel } from '../components/library/typeLabels.js'
 import subjectsData from '../data/subjects.json'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
@@ -48,240 +52,7 @@ async function mdSearchText(file) {
   }
 }
 
-function KindIcon({ kind }) {
-  if (kind === 'link') return <Link2 size={18} aria-hidden="true" />
-  if (kind === 'pdf') return <FileText size={18} aria-hidden="true" />
-  return <BookOpenText size={18} aria-hidden="true" />
-}
-
-function LibraryRow({ m, fav, pct, onToggleFav, onOpen }) {
-  const meta = [TYPE_LABELS[m.type], m.teacher, formatDate(m.createdAt)].filter(Boolean).join(' · ')
-  return (
-    <div className="library-row">
-      <button type="button" className="library-row-inner" onClick={onOpen} aria-label={m.title}>
-        <span className="subject-card-icon" aria-hidden="true"><KindIcon kind={m.kind} /></span>
-        <span className="subject-card-text">
-          <span className="subject-card-name">{m.title}</span>
-          {meta && <span className="subject-card-meta">{meta}</span>}
-        </span>
-        {(m.cardsUrl || m.kind === 'cards' || m.cardsCount > 0) && (
-          <span className="library-type-badge lib-badge-keep">
-            Карточки{m.cardsCount ? ` · ${m.cardsCount}` : ''}
-          </span>
-        )}
-        {(m.testUrl || m.kind === 'test' || m.testCount > 0) && (
-          <span className="library-type-badge">
-            Тест{m.testCount ? ` · ${m.testCount}` : ''}
-          </span>
-        )}
-      </button>
-      <button
-        type="button"
-        className="fav-toggle"
-        aria-pressed={fav}
-        aria-label={fav ? 'Убрать из избранного' : 'Добавить в избранное'}
-        onClick={onToggleFav}
-      >
-        <Star size={19} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />
-      </button>
-      {pct > 0 && <span className="lib-row-progress" style={{ width: `${pct}%` }} aria-hidden="true" />}
-    </div>
-  )
-}
-
-/* ------------------------------- Список ------------------------------- */
-
-export default function LibraryPage() {
-  const navigate = useNavigate()
-  const { user, isLegacyAdmin } = useAuth()
-  const uid = user?.uid ?? null
-  const [items, setItems] = useState(null)
-  const [pendingCount, setPendingCount] = useState(0)
-  const [paletteOpen, setPaletteOpen] = useState(false)
-  const [favorites, setFavorites] = useState(() => new Set())
-  const [readingMap, setReadingMap] = useState({})
-
-  // Очередь модерации — один разовый запрос только для админа приложения.
-  useEffect(() => {
-    if (!isLegacyAdmin) return undefined
-    let cancelled = false
-    fetchPendingPublicMaterials(50)
-      .then((rows) => { if (!cancelled) setPendingCount(rows.length) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [isLegacyAdmin])
-
-  useEffect(() => {
-    let cancelled = false
-    fetchPublicMaterials()
-      .then((rows) => { if (!cancelled) setItems(rows) })
-      .catch(() => { if (!cancelled) setItems([]) })
-    return () => { cancelled = true }
-  }, [])
-
-  // Избранное и прогресс чтения — звёзды, бейджи и «продолжить чтение».
-  useEffect(() => {
-    let cancelled = false
-    fetchFavorites(uid).then((s) => { if (!cancelled) setFavorites(s) }).catch(() => {})
-    fetchAllReadingProgress(uid).then((m) => { if (!cancelled) setReadingMap(m) }).catch(() => {})
-    return () => { cancelled = true }
-  }, [uid])
-
-  // ⌘K / Ctrl+K — поиск-палитра.
-  useEffect(() => {
-    const onKey = (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        if (items) setPaletteOpen((v) => !v)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [items])
-
-  const toggleFavorite = (id) => {
-    const on = !favorites.has(id)
-    setFavorites((prev) => {
-      const next = new Set(prev)
-      if (on) next.add(id)
-      else next.delete(id)
-      return next
-    })
-    setFavorite(uid, id, on)
-  }
-
-  const sections = useMemo(() => {
-    if (!items) return []
-    const bySubject = new Map()
-    for (const m of items) {
-      const subj = (m.subjectName || '').trim() || 'Без предмета'
-      if (!bySubject.has(subj)) bySubject.set(subj, [])
-      bySubject.get(subj).push(m)
-    }
-    const subjectSections = [...bySubject.entries()]
-      .sort(([a], [b]) => a.localeCompare(b, 'ru'))
-      .map(([subject, rows]) => ({ subject, rows }))
-    const favRows = items.filter((m) => favorites.has(m.id))
-    return favRows.length
-      ? [{ subject: 'Избранное', rows: favRows, fav: true }, ...subjectSections]
-      : subjectSections
-  }, [items, favorites])
-
-  const continueItems = useMemo(() => {
-    if (!items) return []
-    const ts = (v) => v?.toDate?.()?.getTime() ?? (typeof v?.seconds === 'number' ? v.seconds * 1000 : 0)
-    return items
-      .filter((m) => { const p = readingMap[m.id]; return p && p.pct > 0 && p.pct < 100 })
-      .sort((a, b) => ts(readingMap[b.id]?.updatedAt) - ts(readingMap[a.id]?.updatedAt))
-      .slice(0, 10)
-  }, [items, readingMap])
-
-  if (!items) return <LoadingScreen label="Загрузка библиотеки" />
-
-  return (
-    <div className="wrap page-materials">
-      <header className="lib-head">
-        <div>
-          <h1 className="library-word">Очевидно</h1>
-          <p className="muted lib-head-sub">Материалы для подготовки — по предметам, с карточками и тестами</p>
-        </div>
-        <GlassButton icon={<ArrowLeft size={15} aria-hidden="true" />} onClick={() => navigate('/')}>
-          В Pirs
-        </GlassButton>
-      </header>
-
-      <button type="button" className="lib-search-btn" onClick={() => setPaletteOpen(true)}>
-        <Search size={18} aria-hidden="true" />
-        <span>Поиск по материалам</span>
-        <kbd aria-hidden="true">⌘K</kbd>
-      </button>
-
-      <div className="library-actions" style={{ marginTop: 12 }}>
-        <GlassButton icon={<Zap size={15} aria-hidden="true" />} onClick={() => navigate('/library/training')}>
-          Ежедневная тренировка
-        </GlassButton>
-        <GlassButton
-          material="tinted"
-          className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-          icon={<Plus />}
-          onClick={() => navigate(user ? '/library/upload' : '/login')}
-        >
-          Выложить материал
-        </GlassButton>
-        {isLegacyAdmin && (
-          <GlassButton icon={<ShieldCheck size={15} aria-hidden="true" />} onClick={() => navigate('/library/moderation')}>
-            Модерация{pendingCount > 0 ? ` (${pendingCount})` : ''}
-          </GlassButton>
-        )}
-      </div>
-
-      {continueItems.length > 0 && (
-        <section className="lib-section" aria-label="Продолжить чтение">
-          <div className="lib-section-head">
-            <h2 className="lib-section-title">Продолжить чтение</h2>
-          </div>
-          <div className="lib-continue">
-            {continueItems.map((m) => {
-              const p = readingMap[m.id]
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  className="lib-continue-card"
-                  onClick={() => navigate(`/library/${m.id}`)}
-                >
-                  <span className="lib-continue-title">{m.title}</span>
-                  <span className="lib-continue-meta">
-                    {[m.subjectName, p?.headingText].filter(Boolean).join(' · ')}
-                  </span>
-                  <span className="lib-progress" aria-hidden="true"><span style={{ width: `${p.pct}%` }} /></span>
-                  <span className="lib-continue-pct">{p.pct}% прочитано</span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {items.length === 0 ? (
-        <p className="mat-empty-page">Библиотека пока пуста — выложите первый материал.</p>
-      ) : (
-        sections.map((s) => (
-          <section key={s.subject} className="lib-section" aria-label={s.subject}>
-            <div className="lib-section-head">
-              {s.fav && <Star size={16} fill="currentColor" aria-hidden="true" style={{ color: 'var(--amber-on)' }} />}
-              <h2 className="lib-section-title">{s.subject}</h2>
-              <span className="lib-section-count">{s.rows.length}</span>
-            </div>
-            <div className="mat-list">
-              {s.rows.map((m) => (
-                <LibraryRow
-                  key={`${s.subject}:${m.id}`}
-                  m={m}
-                  fav={favorites.has(m.id)}
-                  pct={readingMap[m.id]?.pct ?? 0}
-                  onToggleFav={() => toggleFavorite(m.id)}
-                  onOpen={() => navigate(`/library/${m.id}`)}
-                />
-              ))}
-            </div>
-          </section>
-        ))
-      )}
-
-      {paletteOpen && (
-        <SearchPalette
-          items={items}
-          favorites={favorites}
-          onOpen={(id) => { setPaletteOpen(false); navigate(`/library/${id}`) }}
-          onClose={() => setPaletteOpen(false)}
-        />
-      )}
-    </div>
-  )
-}
-
-/* ------------------------------- Материал ------------------------------- */
+export { LibraryEntry as default } from './LibraryHome.jsx'
 
 function PdfViewer({ url }) {
   const [numPages, setNumPages] = useState(0)
@@ -328,7 +99,7 @@ function PdfViewer({ url }) {
 export function LibraryMaterialPage() {
   const { materialId } = useParams()
   const navigate = useNavigate()
-  const { user, memberships } = useAuth()
+  const { user, memberships, isLegacyAdmin } = useAuth()
   const [material, setMaterial] = useState(undefined)
   const [text, setText] = useState(null)
   const [textError, setTextError] = useState('')
@@ -345,6 +116,14 @@ export function LibraryMaterialPage() {
   const [tocOpen, setTocOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteItems, setPaletteItems] = useState(null)
+  const [resolvedUrl, setResolvedUrl] = useState(null)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportReason, setReportReason] = useState('')
+  const [reportSent, setReportSent] = useState(false)
+  const [shareBusy, setShareBusy] = useState(false)
+  const [shareNote, setShareNote] = useState('')
+  const [shareGroupOpen, setShareGroupOpen] = useState(false)
+  const [pickedShareGroup, setPickedShareGroup] = useState('')
   const isFav = favSet.has(materialId)
 
   useEffect(() => {
@@ -355,7 +134,23 @@ export function LibraryMaterialPage() {
     return () => { cancelled = true }
   }, [materialId])
 
-  const fileUrl = material?.url || null
+  // Файл материала: факультетские — прямая ссылка из документа; групповые —
+  // только presigned GET (прямых публичных URL у группы нет).
+  useEffect(() => {
+    if (!material) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const idToken = user ? await user.getIdToken() : null
+        const u = await resolveMaterialFileUrl(material, 'main', { idToken })
+        if (!cancelled) setResolvedUrl(u)
+      } catch {
+        if (!cancelled) setResolvedUrl(null)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [material, user])
+  const fileUrl = resolvedUrl
 
   useEffect(() => {
     if (!material || material.kind !== 'md' || !fileUrl) return undefined
@@ -396,18 +191,23 @@ export function LibraryMaterialPage() {
   }
 
   // Оглавление: заголовки h2/h3 отрендеренной статьи (id ставит rehypeSlug).
+  // Сбор после кадра — DOM уже смонтирован, setState не в теле эффекта.
   useEffect(() => {
-    if (text == null) return
-    const root = articleRef.current
-    if (!root) return
-    const items = [...root.querySelectorAll('h2, h3')]
-      .map((h) => ({
-        id: h.id,
-        text: headingPlainText(h),
-        level: h.tagName === 'H3' ? 3 : 2,
-      }))
-      .filter((i) => i.id && i.text)
-    setTocItems(items)
+    if (text == null) return undefined
+    let raf = 0
+    raf = requestAnimationFrame(() => {
+      const root = articleRef.current
+      if (!root) return
+      const items = [...root.querySelectorAll('h2, h3')]
+        .map((h) => ({
+          id: h.id,
+          text: headingPlainText(h),
+          level: h.tagName === 'H3' ? 3 : 2,
+        }))
+        .filter((i) => i.id && i.text)
+      setTocItems(items)
+    })
+    return () => cancelAnimationFrame(raf)
   }, [text])
 
   // Список для палитры подгружаем при открытии (кэш публичного списка — в data.js).
@@ -472,7 +272,7 @@ export function LibraryMaterialPage() {
       <div className="wrap page-materials">
         <p className="mat-empty-page">Материал не найден или ещё не опубликован.</p>
         <div className="library-actions" style={{ justifyContent: 'center' }}>
-          <GlassButton icon={<ArrowLeft />} onClick={() => navigate('/library')}>В библиотеку</GlassButton>
+        <GlassButton icon={<ArrowLeft />} onClick={goBack}>К материалам</GlassButton>
         </div>
       </div>
     )
@@ -480,11 +280,13 @@ export function LibraryMaterialPage() {
 
   const meta = [
     material.subjectName,
-    TYPE_LABELS[material.type],
+    typeLabel(material.type),
+    material.studyYear ? `${material.studyYear} курс` : null,
+    material.semester ? `${material.semester} семестр` : null,
     material.teacher,
-    material.universityName,
-    material.faculty,
-    material.sourceGroupId ? `группа ${material.sourceGroupId}` : null,
+    material.anonymous ? 'Анонимно' : material.authorName,
+    material.groupName ? `группа ${material.groupName}` : (material.groupId ? `группа ${material.groupId}` : null),
+    material.favCount > 0 ? `★ ${material.favCount}` : null,
     formatDate(material.createdAt),
   ].filter(Boolean).join(' · ')
 
@@ -503,6 +305,82 @@ export function LibraryMaterialPage() {
 
   const hasCards = Boolean(material.cardsUrl || material.kind === 'cards' || material.cardsCount > 0)
   const hasTest = Boolean(material.testUrl || material.kind === 'test' || material.testCount > 0)
+
+  const canShare = Boolean(user && material && (material.authorId === user.uid || isLegacyAdmin))
+
+  const refreshMaterial = async () => {
+    const fresh = await fetchPublicMaterial(material.id).catch(() => null)
+    if (fresh) setMaterial(fresh)
+  }
+
+  const doShareToFaculty = async () => {
+    if (!(await askConfirm('Сделать материал доступным всему факультету? Он уйдёт на проверку, а файлы перенесутся в публичное хранилище.', 'Поделиться'))) return
+    setShareBusy(true)
+    setShareNote('')
+    try {
+      const idToken = await user.getIdToken()
+      await setMaterialVisibility(material, 'to-faculty', {
+        universityName: material.universityName ?? null,
+        faculty: material.faculty ?? null,
+        idToken,
+      })
+      await refreshMaterial()
+      setShareNote('Отправлено на проверку — после публикации материал увидит весь факультет.')
+    } catch (err) {
+      console.error('share to faculty:', err)
+      setShareNote(err.message || 'Не удалось поделиться материалом')
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  const doShareToGroup = async () => {
+    const gid = pickedShareGroup || (memberships?.length === 1 ? memberships[0].groupId : '')
+    if (!gid) return
+    if (!(await askConfirm('Сделать материал доступным только вашей группе? Публичная копия будет удалена.', 'Сделать групповым'))) return
+    setShareBusy(true)
+    setShareNote('')
+    try {
+      const idToken = await user.getIdToken()
+      const metaGroup = await fetchGroupMeta(gid).catch(() => null)
+      await setMaterialVisibility(material, 'to-group', {
+        groupId: gid,
+        groupName: metaGroup?.groupName ?? null,
+        idToken,
+      })
+      await refreshMaterial()
+      setShareGroupOpen(false)
+      setShareNote('Теперь материал виден только вашей группе.')
+    } catch (err) {
+      console.error('share to group:', err)
+      setShareNote(err.message || 'Не удалось изменить видимость')
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  const sendReport = async () => {
+    const reason = reportReason.trim()
+    if (!reason) return
+    try {
+      await submitReport({ materialId: material.id, reason, reporterId: user.uid })
+      setReportSent(true)
+      setReportOpen(false)
+    } catch (err) {
+      console.error('submitReport:', err)
+    }
+  }
+
+  const goBack = () => {
+    if (window.history.state?.idx > 0) {
+      navigate(-1)
+      return
+    }
+    let last = null
+    try { last = localStorage.getItem('lastGroupId') } catch { /* noop */ }
+    const gid = memberships?.find((m) => m.groupId === last)?.groupId ?? memberships?.[0]?.groupId ?? null
+    navigate(gid ? `/g/${gid}/materials` : '/')
+  }
 
   const continueReading = () => {
     const saved = reading
@@ -529,7 +407,7 @@ export function LibraryMaterialPage() {
   return (
     <div className="wrap page-materials">
       <div className="subject-page-head">
-        <GlassButton icon={<ArrowLeft />} onClick={() => navigate('/library')}>В библиотеку</GlassButton>
+        <GlassButton icon={<ArrowLeft />} onClick={goBack}>К материалам</GlassButton>
         <div style={{ display: 'flex', gap: 8 }}>
           <GlassButton
             icon={<Search size={17} aria-hidden="true" />}
@@ -549,7 +427,9 @@ export function LibraryMaterialPage() {
       <header className="library-detail-head">
         <h1 className="library-detail-title">{material.title}</h1>
         <p className="muted" style={{ margin: 0 }}>{meta}</p>
-        {material.authorName && <p className="muted" style={{ margin: 0 }}>Автор: {material.authorName}</p>}
+        {material.universityName || material.faculty ? (
+          <p className="muted" style={{ margin: 0 }}>{[material.universityName, material.faculty].filter(Boolean).join(' · ')}</p>
+        ) : null}
       </header>
 
       <div className="library-actions">
@@ -598,6 +478,81 @@ export function LibraryMaterialPage() {
           </GlassButton>
         )}
       </div>
+
+      {(canShare || (user && material.authorId !== user.uid)) && (
+        <div className="library-actions" style={{ marginTop: 8 }}>
+          {canShare && material.visibility === 'group' && (
+            <GlassButton icon={<Share2 size={15} aria-hidden="true" />} disabled={shareBusy} onClick={doShareToFaculty}>
+              Поделиться с факультетом
+            </GlassButton>
+          )}
+          {canShare && material.visibility !== 'group' && memberships?.length > 0 && (
+            <GlassButton icon={<Lock size={15} aria-hidden="true" />} disabled={shareBusy} onClick={() => setShareGroupOpen((v) => !v)}>
+              Только для группы
+            </GlassButton>
+          )}
+          {user && material.authorId !== user.uid && (
+            <GlassButton icon={<Flag size={15} aria-hidden="true" />} onClick={() => setReportOpen((v) => !v)}>
+              Пожаловаться
+            </GlassButton>
+          )}
+        </div>
+      )}
+
+      {shareGroupOpen && canShare && (
+        <div className="library-add-box" style={{ marginTop: 10 }}>
+          <span className="muted" style={{ margin: 0 }}>Материал будет виден только выбранной группе</span>
+          {memberships.length > 1 && (
+            <GlassSelect
+              label="Группа"
+              className="w-full [&>label]:sr-only"
+              value={pickedShareGroup || null}
+              onValueChange={(v) => setPickedShareGroup(v ?? '')}
+              placeholder="Выберите группу"
+              options={memberships.map((m) => ({ value: m.groupId, label: m.groupId }))}
+            />
+          )}
+          <div className="library-actions">
+            <GlassButton
+              material="tinted"
+              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+              disabled={shareBusy || !(pickedShareGroup || memberships.length === 1)}
+              onClick={doShareToGroup}
+            >
+              Сделать только для группы
+            </GlassButton>
+            <GlassButton disabled={shareBusy} onClick={() => setShareGroupOpen(false)}>Отмена</GlassButton>
+          </div>
+        </div>
+      )}
+
+      {shareNote && <p className="muted" style={{ marginTop: 8 }}>{shareNote}</p>}
+
+      {reportOpen && !reportSent && (
+        <div className="library-add-box" style={{ marginTop: 10 }}>
+          <span className="muted" style={{ margin: 0 }}>Что не так с этим материалом?</span>
+          <textarea
+            className="report-input"
+            aria-label="Причина жалобы"
+            placeholder="Например: чужие решения целиком, неверный разбор, спам…"
+            value={reportReason}
+            onChange={(e) => setReportReason(e.target.value)}
+            maxLength={500}
+          />
+          <div className="library-actions">
+            <GlassButton
+              material="tinted"
+              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+              disabled={!reportReason.trim()}
+              onClick={sendReport}
+            >
+              Отправить жалобу
+            </GlassButton>
+            <GlassButton onClick={() => setReportOpen(false)}>Отмена</GlassButton>
+          </div>
+        </div>
+      )}
+      {reportSent && <p className="muted" style={{ marginTop: 8 }}>Жалоба отправлена администрации. Спасибо!</p>}
 
       {material.kind === 'md' && (reading || livePct > 0) && (
         <div className="reading-progress-bar" aria-hidden="true">
@@ -697,7 +652,7 @@ export function LibraryMaterialPage() {
 /* ------------------------------- Загрузка ------------------------------- */
 
 export function LibraryUploadPage() {
-  const { user, profile, loading, isLegacyAdmin } = useAuth()
+  const { user, profile, loading, isLegacyAdmin, memberships } = useAuth()
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
   const [subject, setSubject] = useState('')
@@ -706,8 +661,21 @@ export function LibraryUploadPage() {
   const [kindTab, setKindTab] = useState('file')
   const [file, setFile] = useState(null)
   const [url, setUrl] = useState('')
+  const [visibility, setVisibility] = useState('faculty')
+  const [shareGroupId, setShareGroupId] = useState('')
+  const [studyYear, setStudyYear] = useState('')
+  const [semester, setSemester] = useState('')
+  const [anonymous, setAnonymous] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  // Группа по умолчанию для видимости «только группа» — последняя посещённая.
+  const effectiveShareGroupId = (() => {
+    if (shareGroupId) return shareGroupId
+    let last = null
+    try { last = localStorage.getItem('lastGroupId') } catch { /* noop */ }
+    return memberships?.find((m) => m.groupId === last)?.groupId ?? memberships?.[0]?.groupId ?? ''
+  })()
 
   if (loading) return <LoadingScreen />
   if (!user) {
@@ -728,6 +696,17 @@ export function LibraryUploadPage() {
     }
     setBusy(true)
     try {
+      const gid = visibility === 'group' ? effectiveShareGroupId : null
+      let groupMeta = null
+      if (visibility === 'group') {
+        if (!gid) {
+          setError('Выберите группу — материалы «только для группы» загружаются в группу.')
+          setBusy(false)
+          return
+        }
+        groupMeta = await fetchGroupMeta(gid).catch(() => null)
+      }
+      const claim = visibility === 'faculty' ? await fetchMyClaim(user.uid).catch(() => null) : null
       let finalUrl = url.trim()
       let storagePath = null
       let kind = 'link'
@@ -736,9 +715,17 @@ export function LibraryUploadPage() {
       let testCount = null
       if (kindTab === 'file') {
         const idToken = await user.getIdToken()
-        const uploaded = await uploadPublicFile(file, { idToken })
-        storagePath = uploaded.key
-        finalUrl = uploaded.publicUrl
+        if (visibility === 'group') {
+          // Файл — в префикс группы (presigner проверяет членство);
+          // прямого публичного URL у групповых материалов нет в принципе.
+          const uploaded = await uploadNoteFile(file, { groupId: gid, idToken })
+          storagePath = uploaded.key
+          finalUrl = null
+        } else {
+          const uploaded = await uploadPublicFile(file, { idToken })
+          storagePath = uploaded.key
+          finalUrl = uploaded.publicUrl
+        }
         const ext = (file.name.split('.').pop() ?? '').toLowerCase()
         kind = ext === 'pdf'
           ? 'pdf'
@@ -762,11 +749,17 @@ export function LibraryUploadPage() {
         title: title.trim(),
         type,
         kind,
-        subjectId: null,
+        subjectId: subjectIdOf(subject),
         subjectName: subject.trim(),
-        universityName: null,
-        faculty: null,
+        universityName: visibility === 'group' ? (groupMeta?.universityName ?? null) : (claim?.universityName ?? null),
+        faculty: visibility === 'group' ? (groupMeta?.faculty ?? null) : (claim?.faculty ?? null),
         teacher: teacher.trim() || null,
+        teacherId: teacherIdOf(teacher),
+        studyYear: studyYear === '' ? null : Number(studyYear),
+        semester: semester === '' ? null : Number(semester),
+        visibility,
+        groupId: gid,
+        groupName: groupMeta?.groupName ?? null,
         tags: [],
         url: finalUrl || null,
         storagePath,
@@ -777,9 +770,10 @@ export function LibraryUploadPage() {
         cardsCount,
         testCount,
         authorId: user.uid,
-        authorName: profile?.displayName || user.email,
-        sourceGroupId: null,
-        status: isLegacyAdmin ? 'published' : 'pending',
+        authorName: anonymous ? null : (profile?.displayName || user.email),
+        anonymous,
+        sourceGroupId: gid,
+        status: visibility === 'group' ? 'published' : (isLegacyAdmin ? 'published' : 'pending'),
         searchText,
       })
       navigate(`/library/${ref.id}`)
@@ -797,7 +791,7 @@ export function LibraryUploadPage() {
         <span className="page-head-icon" aria-hidden="true"><Plus /></span>
         <div className="page-head-text">
           <h1>Выложить материал</h1>
-          <p>Публичная библиотека — виден всем после проверки</p>
+          <p>Видимость можно выбрать: факультет или только группа</p>
         </div>
       </header>
 
@@ -835,6 +829,56 @@ export function LibraryUploadPage() {
           options={Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))}
         />
         <GlassTabs
+          aria-label="Видимость материала"
+          size="sm"
+          className="w-full [&>*]:flex-1"
+          value={visibility}
+          onValueChange={(v) => { if (v) setVisibility(v) }}
+          options={[
+            { value: 'faculty', label: 'Видит факультет' },
+            { value: 'group', label: 'Только группа' },
+          ]}
+        />
+        {visibility === 'group' && (
+          !memberships?.length ? (
+            <p className="muted" style={{ margin: 0 }}>Сначала вступите в группу — материалы «только для группы» загружаются в группу.</p>
+          ) : memberships.length > 1 ? (
+            <GlassSelect
+              label="Группа"
+              className="w-full [&>label]:sr-only"
+              value={effectiveShareGroupId || null}
+              onValueChange={(v) => setShareGroupId(v ?? '')}
+              options={memberships.map((m) => ({ value: m.groupId, label: m.groupId }))}
+              placeholder="Выберите группу"
+            />
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>Группа: {memberships[0].groupId}</p>
+          )
+        )}
+        <GlassSelect
+          label="Курс обучения"
+          className="w-full [&>label]:sr-only"
+          value={studyYear || null}
+          onValueChange={(v) => setStudyYear(v ?? '')}
+          options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n} курс` }))}
+          placeholder="Курс (необязательно)"
+        />
+        <GlassSelect
+          label="Семестр"
+          className="w-full [&>label]:sr-only"
+          value={semester || null}
+          onValueChange={(v) => setSemester(v ?? '')}
+          options={[
+            { value: '1', label: '1 семестр' },
+            { value: '2', label: '2 семестр' },
+          ]}
+          placeholder="Семестр (необязательно)"
+        />
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14.5 }}>
+          <Checkbox checked={anonymous} onChange={setAnonymous} aria-label="Выложить анонимно" />
+          Выложить анонимно — имя не показывается
+        </label>
+        <GlassTabs
           aria-label="Что добавляем"
           size="sm"
           value={kindTab}
@@ -865,7 +909,7 @@ export function LibraryUploadPage() {
         {error && <span className="attach-error">{error}</span>}
         <div className="attach-form-actions">
           <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
-            {isLegacyAdmin ? 'Опубликовать' : 'Отправить на проверку'}
+            {visibility === 'group' || isLegacyAdmin ? 'Опубликовать' : 'Отправить на проверку'}
           </GlassButton>
           <GlassButton onClick={() => navigate('/library')}>Отмена</GlassButton>
         </div>

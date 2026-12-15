@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { doc, collection, addDoc, deleteDoc, setDoc, updateDoc,
-  getDoc, getDocs, query, where, orderBy, limit, increment, arrayUnion,
+  getDoc, getDocs, query, where, orderBy, limit, startAfter, increment, arrayUnion,
   serverTimestamp, Timestamp, writeBatch,
 } from 'firebase/firestore'
 import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
@@ -457,23 +457,30 @@ export async function addPublicMaterial(data) {
    материала → тренировка не должны перечитывать коллекцию каждый раз. */
 let publicListCache = null
 
-/** Разовый список опубликованных (без живой подписки — экономия чтений
-    и поиска по клавиатуре без сети: фильтр делается на клиенте). */
+/** Пул опубликованных факультетских материалов (для тренировок и палитры).
+    Один разовый запрос, кэш сессии 60 c. Правила требуют equality по
+    visibility+status в запросе — глобальный запрос без них новые правила
+    отклонят. */
 export async function fetchPublicMaterials(force = false) {
   if (!db) return []
   if (!force && publicListCache && Date.now() - publicListCache.at < 60_000) {
     return publicListCache.data
   }
-  const snap = await getDocs(query(
-    collection(db, 'publicMaterials'),
-    where('status', '==', 'published'),
-    limit(100),
-  ))
-  const rows = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
-  publicListCache = { at: Date.now(), data: rows }
-  return rows
+  try {
+    const snap = await getDocs(query(
+      collection(db, 'publicMaterials'),
+      where('visibility', '==', 'faculty'),
+      where('status', '==', 'published'),
+      orderBy('createdAt', 'desc'),
+      limit(100),
+    ))
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    publicListCache = { at: Date.now(), data: rows }
+    return rows
+  } catch (err) {
+    console.error('fetchPublicMaterials:', err)
+    return publicListCache?.data ?? []
+  }
 }
 
 export async function fetchPublicMaterial(id) {
@@ -485,13 +492,137 @@ export async function fetchPublicMaterial(id) {
 /** Публичные материалы по названию предмета — один разовый запрос на страницу предмета. */
 export async function fetchPublicForSubject(subjectName) {
   if (!db || !subjectName) return []
-  const snap = await getDocs(query(
-    collection(db, 'publicMaterials'),
+  const base = [
+    where('visibility', '==', 'faculty'),
     where('status', '==', 'published'),
-    where('subjectName', '==', subjectName),
-    limit(20),
-  ))
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+  ]
+  try {
+    const byId = await getDocs(query(
+      collection(db, 'publicMaterials'), ...base,
+      where('subjectId', '==', subjectIdOf(subjectName)),
+      orderBy('createdAt', 'desc'),
+      limit(20),
+    ))
+    if (byId.docs.length) return byId.docs.map((d) => ({ id: d.id, ...d.data() }))
+  } catch (err) { console.error('fetchPublicForSubject(id):', err) }
+  try {
+    const byName = await getDocs(query(
+      collection(db, 'publicMaterials'), ...base,
+      where('subjectName', '==', subjectName),
+      orderBy('createdAt', 'desc'),
+      limit(20),
+    ))
+    return byName.docs.map((d) => ({ id: d.id, ...d.data() }))
+  } catch (err) {
+    console.error('fetchPublicForSubject(name):', err)
+    return []
+  }
+}
+
+/* ---------- Scoped-выборки библиотеки (табы/папки, курсорная пагинация) ---------- */
+
+async function pageQuery(constraints, pageSize, cursor) {
+  const parts = [...constraints, limit(pageSize)]
+  if (cursor) parts.splice(parts.length - 1, 0, startAfter(cursor))
+  const snap = await getDocs(query(collection(db, 'publicMaterials'), ...parts))
+  return {
+    items: snap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    cursor: snap.docs[snap.docs.length - 1] ?? null,
+    done: snap.docs.length < pageSize,
+  }
+}
+
+/** Материалы факультета с пагинацией: order — 'recent' (createdAt) | 'top' (favCount). */
+export async function fetchFacultyMaterials({ universityName, faculty, order = 'recent', pageSize = 30, cursor = null } = {}) {
+  if (!db || !universityName || !faculty) return { items: [], cursor: null, done: true }
+  return pageQuery([
+    where('visibility', '==', 'faculty'),
+    where('status', '==', 'published'),
+    where('universityName', '==', universityName),
+    where('faculty', '==', faculty),
+    orderBy(order === 'top' ? 'favCount' : 'createdAt', 'desc'),
+  ], pageSize, cursor)
+}
+
+/** Материалы одного предмета факультета с пагинацией (страница предмета). */
+export async function fetchFacultySubjectMaterials({ universityName, faculty, subjectId, pageSize = 30, cursor = null } = {}) {
+  if (!db || !universityName || !faculty || !subjectId) return { items: [], cursor: null, done: true }
+  return pageQuery([
+    where('visibility', '==', 'faculty'),
+    where('status', '==', 'published'),
+    where('universityName', '==', universityName),
+    where('faculty', '==', faculty),
+    where('subjectId', '==', subjectId),
+    orderBy('createdAt', 'desc'),
+  ], pageSize, cursor)
+}
+
+/** Библиотечные загрузки конкретной группы (любая видимость, автор — член группы). */
+export async function fetchGroupPublicMaterials(groupId) {
+  if (!db || !groupId) return []
+  try {
+    const snap = await getDocs(query(
+      collection(db, 'publicMaterials'),
+      where('groupId', '==', groupId),
+      orderBy('createdAt', 'desc'),
+      limit(100),
+    ))
+    return snap.docs.map((d) => ({ id: d.id, ...d.data(), srcKind: 'library' }))
+  } catch (err) {
+    console.error('fetchGroupPublicMaterials:', err)
+    return []
+  }
+}
+
+/** Разовые выборки файлов разделов группы (subjectFiles + notes) для вкладки «Группа».
+    Один проход на открытие таба; живые подписки не держим (экономия чтений). */
+export async function fetchGroupLibraryItems(groupId) {
+  if (!db || !groupId) return []
+  const out = []
+  const extKind = (urlOrPath, title) => {
+    const s = `${urlOrPath || ''} ${title || ''}`.toLowerCase()
+    if (s.includes('.pdf')) return 'pdf'
+    if (s.includes('.cards.')) return 'cards'
+    if (s.includes('.test.')) return 'test'
+    return 'md'
+  }
+  try {
+    const files = await getDocs(query(groupCol(groupId, 'subjectFiles'), limit(100)))
+    for (const d of files.docs) {
+      const f = d.data()
+      out.push({
+        key: `file:${d.id}`,
+        srcKind: 'subjectFile',
+        id: d.id,
+        title: f.title,
+        subjectName: f.subject,
+        teacher: f.teacher ?? null,
+        kind: extKind(f.url || f.storagePath, f.title),
+        storagePath: f.storagePath ?? null,
+        url: f.url ?? null,
+        createdAt: f.createdAt ?? null,
+      })
+    }
+  } catch (err) { console.error('group subjectFiles:', err) }
+  try {
+    const notes = await getDocs(query(groupCol(groupId, 'notes'), limit(100)))
+    for (const d of notes.docs) {
+      const f = d.data()
+      out.push({
+        key: `note:${d.id}`,
+        srcKind: 'note',
+        id: d.id,
+        title: f.title,
+        subjectName: f.subject,
+        teacher: f.teacher ?? null,
+        kind: extKind(f.url || f.storagePath, f.title),
+        storagePath: f.storagePath ?? null,
+        url: f.url ?? null,
+        createdAt: f.createdAt ?? null,
+      })
+    }
+  } catch (err) { console.error('group notes:', err) }
+  return out.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
 }
 
 /** Счётчик скачиваний: одно поле, редкие записи (только по кнопке скачивания). */
@@ -973,10 +1104,163 @@ export function setFavorite(uid, materialId, on) {
     return Promise.resolve()
   }
   const ref = doc(db, 'users', suid, 'favorites', studyKey(materialId))
-  return on
+  const write = on
     ? setDoc(ref, { materialId: String(materialId).slice(0, 200), createdAt: serverTimestamp() })
         .catch((err) => console.error('favorite set:', err))
     : deleteDoc(ref).catch((err) => console.error('favorite unset:', err))
+  // Счётчик «топа»: правила разрешают только ±1 одним полем (increment).
+  const counter = updateDoc(doc(db, 'publicMaterials', materialId), { favCount: increment(on ? 1 : -1) })
+    .catch((err) => console.warn('favCount update:', err))
+  return Promise.all([write, counter]).then(() => {})
+}
+
+/** Полные документы избранного (вкладка «Избранное» и пул палитры).
+    Недоступные/удалённые материалы выпадают молча (правила режут чтение). */
+export async function fetchFavoritesFull(uid) {
+  const ids = [...(await fetchFavorites(uid))]
+  if (!ids.length || !db) return []
+  const docs = await Promise.all(ids.map((id) => fetchPublicMaterial(id).catch(() => null)))
+  return docs.filter(Boolean)
+}
+
+/* ------------------------- Клейм факультета профиля -------------------------
+   users/{uid}.universityName/faculty/universityId — факультет пользователя
+   для вкладки «Факультет» (фильтр клиента; правила факультетские материалы
+   отдают всем опубликованным). Ставится из группы при входе в неё. */
+
+export async function fetchMyClaim(uid) {
+  const suid = serverUid(uid)
+  if (!suid) return null
+  try {
+    const snap = await getDoc(doc(db, 'users', suid))
+    const d = snap.exists() ? snap.data() : null
+    return d?.universityName && d?.faculty
+      ? { universityName: d.universityName, faculty: d.faculty, universityId: d.universityId ?? null }
+      : null
+  } catch (err) {
+    console.warn('fetchMyClaim:', err)
+    return null
+  }
+}
+
+let claimEnsuredFor = null
+
+/** Ставит клейм из группы, если в профиле пусто (вызывается из GroupGuard). */
+export async function ensureFacultyClaim({ universityName, faculty, universityId } = {}) {
+  const uid = auth?.currentUser?.uid
+  if (!db || !uid || !universityName || !faculty) return
+  const key = `${uid}:${universityName}|${faculty}`
+  if (claimEnsuredFor === key) return
+  claimEnsuredFor = key
+  try {
+    const snap = await getDoc(doc(db, 'users', uid))
+    const d = snap.exists() ? snap.data() : {}
+    if (!d.universityName || !d.faculty) {
+      await updateDoc(doc(db, 'users', uid), { universityName, faculty, universityId: universityId ?? null })
+    }
+  } catch (err) {
+    console.warn('ensureFacultyClaim:', err)
+  }
+}
+
+/** Явно сохраняет клейм (пикер на вкладке «Факультет»). */
+export async function saveFacultyClaim(uid, { universityName, faculty, universityId } = {}) {
+  const suid = serverUid(uid)
+  if (!suid || !universityName || !faculty) return
+  claimEnsuredFor = `${suid}:${universityName}|${faculty}`
+  await updateDoc(doc(db, 'users', suid), { universityName, faculty, universityId: universityId ?? null })
+}
+
+/* ------------------------- Жалобы и модерация ------------------------- */
+
+export async function submitReport({ materialId, reason, reporterId }) {
+  const ref = await addDoc(collection(db, 'reports'), {
+    materialId,
+    reason: String(reason ?? '').trim(),
+    status: 'open',
+    reporterId,
+    createdAt: serverTimestamp(),
+  })
+  return ref
+}
+
+/** Открытые жалобы для главного админа (правила: читает только он). */
+export async function fetchOpenReports(limitCount = 50) {
+  if (!db) return []
+  try {
+    const snap = await getDocs(query(
+      collection(db, 'reports'),
+      where('status', '==', 'open'),
+      orderBy('createdAt', 'desc'),
+      limit(limitCount),
+    ))
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+  } catch (err) {
+    console.error('fetchOpenReports:', err)
+    return []
+  }
+}
+
+export async function closeReport(id) {
+  if (!db || !id) return
+  await updateDoc(doc(db, 'reports', id), { status: 'done' })
+}
+
+/** Уведомление автору об удалении материала модерацией (правила: ветка legacy-админа). */
+export async function notifyAuthorModeration({ authorId, materialTitle, reason } = {}) {
+  const me = auth?.currentUser
+  if (!db || !me || !authorId || authorId === me.uid) return
+  try {
+    const ref = doc(collection(db, 'users', authorId, 'notifications'))
+    await setDoc(ref, {
+      groupId: 'library',
+      type: 'moderation',
+      title: 'Материал удалён модерацией',
+      body: reason
+        ? `Ваш материал «${materialTitle}» был удалён. Причина: ${reason}`
+        : `Ваш материал «${materialTitle}» был удалён администрацией библиотеки.`,
+      link: '/library/moderation',
+      actorUid: me.uid,
+      createdAt: serverTimestamp(),
+      readAt: null,
+    })
+  } catch (err) {
+    console.warn('notifyAuthorModeration:', err)
+  }
+}
+
+/* ------------------------- Смена видимости материала ------------------------- */
+
+/**
+ * group → faculty (копирование файлов серверно через presigner, статус pending)
+ * или faculty → group (копирование обратно, без прямых URL, статус published).
+ * Документ обновляется после успешного копирования.
+ */
+export async function setMaterialVisibility(material, dir, { groupId = null, groupName = null, universityName = null, faculty = null, idToken } = {}) {
+  const { shareMaterialFiles } = await import('./yandexStorage')
+  const moved = await shareMaterialFiles(material.id, dir, { groupId, idToken })
+  const patch = {
+    storagePath: moved.storagePath ?? null,
+    cardsPath: moved.cardsPath ?? null,
+    testPath: moved.testPath ?? null,
+    url: moved.url ?? null,
+    cardsUrl: moved.cardsUrl ?? null,
+    testUrl: moved.testUrl ?? null,
+    updatedAt: serverTimestamp(),
+  }
+  if (dir === 'to-faculty') {
+    patch.visibility = 'faculty'
+    patch.status = 'pending'
+    if (universityName) patch.universityName = universityName
+    if (faculty) patch.faculty = faculty
+  } else {
+    patch.visibility = 'group'
+    patch.status = 'published'
+    patch.groupId = groupId
+    patch.groupName = groupName
+  }
+  await updateDoc(doc(db, 'publicMaterials', material.id), patch)
+  publicListCache = null
 }
 
 /** Документ группового файла (папка предмета или конспект урока) для

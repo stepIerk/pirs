@@ -46,7 +46,7 @@ service cloud.firestore {
         && request.resource.data.lastName is string && request.resource.data.lastName.size() > 0;
       allow update: if isSignedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['firstName', 'lastName', 'displayName', 'email', 'createdAt', 'universityName', 'faculty']);
+             .hasOnly(['firstName', 'lastName', 'displayName', 'email', 'createdAt', 'universityName', 'faculty', 'universityId']);
       // Самоудаление аккаунта (после переавторизации на клиенте).
       allow delete: if isSignedIn() && request.auth.uid == uid;
 

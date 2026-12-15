@@ -16,8 +16,9 @@ import {
   fetchActivityDays, fetchAllCardProgress, fetchPublicMaterial, fetchPublicMaterials,
   fetchPendingPublicMaterials, setPublicMaterialStatus, deletePublicMaterialDoc,
   getGroupFile, recordActivityDay, setCardStatus,
+  fetchOpenReports, closeReport, notifyAuthorModeration,
 } from '../firebase/data'
-import { deletePublicFile } from '../firebase/yandexStorage'
+import { deletePublicFile, resolveMaterialFileUrl } from '../firebase/yandexStorage'
 
 const textCache = new Map()
 
@@ -54,6 +55,7 @@ function NotReady({ to, label, text }) {
 
 export function LibraryCardsPage() {
   const { materialId } = useParams()
+  const { user } = useAuth()
   const [params] = useSearchParams()
   const [state, setState] = useState(null) // { material, cards } | { error }
 
@@ -63,7 +65,8 @@ export function LibraryCardsPage() {
       try {
         const material = await fetchPublicMaterial(materialId)
         if (!material) throw new Error('Материал не найден или ещё не опубликован.')
-        const source = material.cardsUrl || (material.kind === 'cards' ? material.url : null)
+        const idToken = user ? await user.getIdToken() : null
+        const source = await resolveMaterialFileUrl(material, 'cards', { idToken })
         if (!source) throw new Error('У этого материала нет файла карточек.')
         const text = await fetchText(source)
         const cards = parseCards(text)
@@ -73,7 +76,7 @@ export function LibraryCardsPage() {
       }
     })()
     return () => { cancelled = true }
-  }, [materialId])
+  }, [materialId, user])
 
   if (!state) return <LoadingScreen label="Загрузка карточек" />
   if (state.error) {
@@ -99,6 +102,7 @@ export function LibraryCardsPage() {
 
 export function LibraryTestPage() {
   const { materialId } = useParams()
+  const { user } = useAuth()
   const [state, setState] = useState(null)
 
   useEffect(() => {
@@ -107,7 +111,8 @@ export function LibraryTestPage() {
       try {
         const material = await fetchPublicMaterial(materialId)
         if (!material) throw new Error('Материал не найден или ещё не опубликован.')
-        const source = material.testUrl || (material.kind === 'test' ? material.url : null)
+        const idToken = user ? await user.getIdToken() : null
+        const source = await resolveMaterialFileUrl(material, 'test', { idToken })
         if (!source) throw new Error('У этого материала нет файла теста.')
         const text = await fetchText(source)
         const questions = parseTests(text)
@@ -117,7 +122,7 @@ export function LibraryTestPage() {
       }
     })()
     return () => { cancelled = true }
-  }, [materialId])
+  }, [materialId, user])
 
   if (!state) return <LoadingScreen label="Загрузка теста" />
   if (state.error) {
@@ -520,12 +525,19 @@ export function LibraryModerationPage() {
   const navigate = useNavigate()
   const [items, setItems] = useState(null)
   const [busyId, setBusyId] = useState('')
+  const [reports, setReports] = useState(null)
+  const [busyReport, setBusyReport] = useState('')
 
   const load = useCallback(async () => {
     try {
       setItems(await fetchPendingPublicMaterials(50))
     } catch {
       setItems([])
+    }
+    try {
+      setReports(await fetchOpenReports(50))
+    } catch {
+      setReports([])
     }
   }, [])
 
@@ -535,6 +547,9 @@ export function LibraryModerationPage() {
     fetchPendingPublicMaterials(50)
       .then((rows) => { if (!cancelled) setItems(rows) })
       .catch(() => { if (!cancelled) setItems([]) })
+    fetchOpenReports(50)
+      .then((rows) => { if (!cancelled) setReports(rows) })
+      .catch(() => { if (!cancelled) setReports([]) })
     return () => { cancelled = true }
   }, [isLegacyAdmin])
 
@@ -553,7 +568,7 @@ export function LibraryModerationPage() {
 
   const act = async (material, action) => {
     if (action === 'delete') {
-      if (!(await askConfirm(`Удалить материал «${material.title}» безвозвратно?`, 'Удалить'))) return
+      if (!(await askConfirm(`Удалить материал «${material.title}» безвозвратно? Автор получит уведомление.`, 'Удалить'))) return
     }
     setBusyId(material.id)
     try {
@@ -564,6 +579,7 @@ export function LibraryModerationPage() {
           } catch (err) { console.error(err) }
         }
         await deletePublicMaterialDoc(material.id)
+        await notifyAuthorModeration({ authorId: material.authorId, materialTitle: material.title })
       } else {
         await setPublicMaterialStatus(material.id, action === 'publish' ? 'published' : 'hidden')
       }
@@ -575,6 +591,38 @@ export function LibraryModerationPage() {
     }
   }
 
+  const actOnReport = async (report, action) => {
+    if (action === 'delete') {
+      if (!(await askConfirm('Удалить материал по этой жалобе безвозвратно? Автор получит уведомление с причиной.', 'Удалить материал'))) return
+    }
+    setBusyReport(report.id)
+    try {
+      if (action === 'delete') {
+        const material = await fetchPublicMaterial(report.materialId).catch(() => null)
+        if (material) {
+          if (material.storagePath) {
+            try {
+              await deletePublicFile(material.storagePath, { idToken: await user.getIdToken() })
+            } catch (err) { console.error(err) }
+          }
+          await deletePublicMaterialDoc(material.id)
+          await notifyAuthorModeration({
+            authorId: material.authorId,
+            materialTitle: material.title,
+            reason: report.reason,
+          })
+          setItems((prev) => (prev ?? []).filter((m) => m.id !== material.id))
+        }
+      }
+      await closeReport(report.id)
+      setReports((prev) => (prev ?? []).filter((r) => r.id !== report.id))
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setBusyReport('')
+    }
+  }
+
   return (
     <div className="wrap page-materials">
       <BackBar to="/library" label="В библиотеку" />
@@ -582,9 +630,58 @@ export function LibraryModerationPage() {
         <span className="page-head-icon" aria-hidden="true"><ShieldCheck /></span>
         <div className="page-head-text">
           <h1>Модерация</h1>
-          <p>Материалы, ожидающие проверки: {items.length}</p>
+          <p>
+            Материалы, ожидающие проверки: {items.length}
+            {reports?.length ? ` · открытых жалоб: ${reports.length}` : ''}
+          </p>
         </div>
       </header>
+
+      {reports && reports.length > 0 && (
+        <section aria-label="Жалобы на материалы" style={{ marginBottom: 26 }}>
+          <div className="lib-section-head">
+            <h2 className="lib-section-title">Жалобы ({reports.length})</h2>
+          </div>
+          <div className="mat-list">
+            {reports.map((r) => (
+              <div key={r.id} className="moderation-row">
+                <div className="moderation-main" style={{ cursor: 'default' }}>
+                  <span className="subject-card-name">{r.reason}</span>
+                  <span className="subject-card-meta">
+                    {r.createdAt?.toDate?.()?.toLocaleDateString('ru-RU') ?? ''}
+                  </span>
+                </div>
+                <div className="moderation-actions">
+                  <GlassButton
+                    size="sm"
+                    disabled={busyReport === r.id}
+                    onClick={() => navigate(`/library/${r.materialId}`)}
+                  >
+                    Открыть материал
+                  </GlassButton>
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
+                    className="bg-red-600 text-white"
+                    icon={<Trash2 size={14} aria-hidden="true" />}
+                    disabled={busyReport === r.id}
+                    onClick={() => actOnReport(r, 'delete')}
+                  >
+                    Удалить материал
+                  </GlassButton>
+                  <GlassButton
+                    size="sm"
+                    disabled={busyReport === r.id}
+                    onClick={() => actOnReport(r, 'close')}
+                  >
+                    Закрыть жалобу
+                  </GlassButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {items.length === 0 ? (
         <p className="mat-empty-page">Очередь пуста — новых материалов на проверке нет.</p>

@@ -105,6 +105,50 @@ export async function deleteNoteFile(storagePath, { groupId, idToken } = {}) {
 export const deleteFromYandex = deleteNoteFile
 
 /**
+ * Pre-signed GET файла (час). Нужно материалам с видимостью «только группа»:
+ * у них нет прямых публичных URL в документах — presigner проверяет токен
+ * и членство в группе по префиксу ключа и только потом выдаёт ссылку.
+ */
+export async function getPresignedFileUrl(key, { idToken } = {}) {
+  if (!key) return null
+  if (!idToken) throw new Error('Требуется вход')
+  const { url } = await callPresigner({ action: 'get', key, idToken })
+  return url ?? null
+}
+
+/**
+ * URL основного файла материала: для факультетских — сохранённая прямая
+ * ссылка; для групповых — presigned GET по storagePath.
+ * kind: 'main' | 'cards' | 'test'.
+ */
+export async function resolveMaterialFileUrl(material, kind = 'main', { idToken } = {}) {
+  if (!material) return null
+  if (kind === 'cards') {
+    if (material.cardsUrl) return material.cardsUrl
+    if (material.cardsPath) return getPresignedFileUrl(material.cardsPath, { idToken })
+    return material.kind === 'cards' ? (material.url ?? null) : null
+  }
+  if (kind === 'test') {
+    if (material.testUrl) return material.testUrl
+    if (material.testPath) return getPresignedFileUrl(material.testPath, { idToken })
+    return material.kind === 'test' ? (material.url ?? null) : null
+  }
+  if (material.url) return material.url
+  if (material.storagePath) return getPresignedFileUrl(material.storagePath, { idToken })
+  return null
+}
+
+/**
+ * Серверное копирование файлов материала между префиксами при смене
+ * видимости (presigner action 'share'): возвращает новые пути и URL.
+ * Документ после этого обновляет вызывающий код (data.js).
+ */
+export async function shareMaterialFiles(materialId, dir, { groupId, idToken } = {}) {
+  if (!idToken) throw new Error('Требуется вход')
+  return callPresigner({ action: 'share', id: materialId, dir, groupId, idToken })
+}
+
+/**
  * Удаляет все файлы группы в хранилище (префикс groups/{groupId}/notes/).
  * На сервере доступно только администратору группы. Возвращает { deleted }.
  */

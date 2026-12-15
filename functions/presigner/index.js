@@ -15,9 +15,14 @@
  *   { action: 'acl-public', key, idToken } → { ok }
  *     — серверно ставит ACL public-read (pre-sign с x-amz-acl ломается
  *       о подпись заголовков в Yandex S3).
- *     — pre-signed PUT ACL public-read на объект префикса public/materials/{uid}/:
- *       после загрузки клиент ставит ACL, и файл читается по прямой ссылке
- *       publicUrl без открытия доступа ко всему бакету.
+ *   { action: 'get', key, idToken } → { url }
+ *     — pre-signed GET на час: groups/{gid}/notes/... только члену группы;
+ *       публичный префикс — любому авторизованному. Групповые файлы прямых
+ *       URL не имеют в принципе.
+ *   { action: 'share', id, dir: 'to-faculty'|'to-group', groupId?, idToken }
+ *     — серверное копирование файлов материала между префиксом группы
+ *       и публичным (смена видимости); оригинал удаляется. Только автору
+ *       материала или админу приложения; to-group — члену целевой группы.
  *   { action: 'delete-public', key, idToken } → { url }
  *     — pre-signed DELETE публичного файла: автору или админу приложения.
  *
@@ -37,7 +42,7 @@
  */
 
 import { createSign } from 'node:crypto'
-import { S3Client, PutObjectCommand, DeleteObjectCommand, PutObjectAclCommand, ListObjectsV2Command, DeleteObjectsCommand } from '@aws-sdk/client-s3'
+import { S3Client, PutObjectCommand, DeleteObjectCommand, PutObjectAclCommand, ListObjectsV2Command, DeleteObjectsCommand, GetObjectCommand, CopyObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
 const CORS_HEADERS = {
@@ -306,6 +311,110 @@ export const handler = async (event) => {
       { expiresIn: PRESIGN_TTL },
     )
     return response(200, { url })
+  }
+
+  /* ------- Pre-signed GET файла (групповые файлы прямых URL не имеют) -------
+     Ключ groups/{gid}/notes/... — только члену группы (роль по REST с токеном
+     пользователя); public/materials/... — любому авторизованному (факультетские
+     файлы и так читаются по прямой ссылке). Срок — час: длинное чтение/PDF. */
+  if (body.action === 'get') {
+    const identity = await verifyIdToken(body.idToken)
+    if (!identity) return response(401, { error: 'Требуется вход' })
+    const key = String(body.key || '')
+    if (key.includes('..') || key.length > MAX_KEY_LEN) {
+      return response(400, { error: 'Некорректный путь объекта' })
+    }
+    const groupMatch = /^groups\/([a-z0-9][a-z0-9-]{2,80})\/notes\//.exec(key)
+    if (groupMatch) {
+      const role = await groupRole(body.idToken, groupMatch[1], identity.uid)
+      if (!role) return response(403, { error: 'Файл доступен только участникам группы' })
+    } else if (!/^public\/materials\/[^/]+\//.test(key)) {
+      return response(400, { error: 'Ключ вне разрешённых префиксов' })
+    }
+    const url = await getSignedUrl(
+      getS3(),
+      new GetObjectCommand({ Bucket: bucket, Key: key }),
+      { expiresIn: 3600 },
+    )
+    return response(200, { url })
+  }
+
+  /* ------- Смена видимости материала: серверное копирование файла -------
+     to-faculty: groups/{gid}/notes/... → public/materials/{uid}/... (+ACL),
+     оригинал удаляется. to-group: обратно в префикс группы (только члену).
+     Документ правит клиент после успешного копирования. */
+  if (body.action === 'share') {
+    const identity = await verifyIdToken(body.idToken)
+    if (!identity) return response(401, { error: 'Требуется вход' })
+    const id = String(body.id || '')
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) return response(400, { error: 'Некорректный id материала' })
+
+    const fields = await readDocWithUserToken(body.idToken, `publicMaterials/${id}`)
+    if (!fields) return response(403, { error: 'Материал не найден или нет доступа' })
+    const isAuthor = fields.authorId?.stringValue === identity.uid
+    const isAdmin = Boolean(await hasLegacyRole(body.idToken, identity.uid, 'admins'))
+    if (!isAuthor && !isAdmin) return response(403, { error: 'Менять видимость может автор или администратор' })
+    const visibility = fields.visibility?.stringValue ?? ''
+
+    const pathOf = (k) => fields[k]?.stringValue ?? null
+    const ts = Date.now()
+    const copyAndDelete = async (from, to) => {
+      if (!from) return null
+      await getS3().send(new CopyObjectCommand({
+        Bucket: bucket,
+        CopySource: `/${bucket}/${from}`,
+        Key: to,
+      }))
+      if (to.startsWith('public/')) {
+        await getS3().send(new PutObjectAclCommand({ Bucket: bucket, Key: to, ACL: 'public-read' }))
+      }
+      await getS3().send(new DeleteObjectCommand({ Bucket: bucket, Key: from }))
+      return to
+    }
+
+    if (body.dir === 'to-faculty') {
+      if (visibility !== 'group') return response(400, { error: 'Материал не является групповым' })
+      const out = {}
+      for (const field of ['storagePath', 'cardsPath', 'testPath']) {
+        const from = pathOf(field)
+        out[field] = from
+          ? await copyAndDelete(from, `public/materials/${identity.uid}/${ts}-${from.split('/').pop()}`)
+          : null
+      }
+      return response(200, {
+        storagePath: out.storagePath,
+        cardsPath: out.cardsPath,
+        testPath: out.testPath,
+        url: out.storagePath ? publicUrlOf(out.storagePath) : null,
+        cardsUrl: out.cardsPath ? publicUrlOf(out.cardsPath) : null,
+        testUrl: out.testPath ? publicUrlOf(out.testPath) : null,
+      })
+    }
+
+    if (body.dir === 'to-group') {
+      const gid = String(body.groupId || '')
+      if (!GROUP_ID_RE.test(gid)) return response(400, { error: 'Некорректный groupId' })
+      if (visibility !== 'faculty') return response(400, { error: 'Материал не является факультетским' })
+      const role = await groupRole(body.idToken, gid, identity.uid)
+      if (!role) return response(403, { error: 'Вы не состоите в этой группе' })
+      const out = {}
+      for (const field of ['storagePath', 'cardsPath', 'testPath']) {
+        const from = pathOf(field)
+        out[field] = from
+          ? await copyAndDelete(from, `groups/${gid}/notes/${ts}-${from.split('/').pop()}`)
+          : null
+      }
+      return response(200, {
+        storagePath: out.storagePath,
+        cardsPath: out.cardsPath,
+        testPath: out.testPath,
+        url: null,
+        cardsUrl: null,
+        testUrl: null,
+      })
+    }
+
+    return response(400, { error: 'Неизвестное направление' })
   }
 
   const groupId = String(body.groupId ?? '')

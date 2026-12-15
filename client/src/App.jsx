@@ -10,7 +10,8 @@ import { scaleIn } from './utils/anim'
 import { useForceRepaint } from './utils/useForceRepaint'
 import { useAuth } from './context/AuthContext'
 import { GroupProvider, useGroup } from './context/GroupContext'
-import { setActiveGroupId, dropStaleMembership } from './firebase/data'
+import { setActiveGroupId, dropStaleMembership, ensureFacultyClaim } from './firebase/data'
+import { facultyByNameOrShort } from './utils/faculties'
 import { markGroupDead, clearGroupDead, clearLastGroupId } from './utils/deadGroups'
 import { LEGACY_GROUP_SLUG } from './firebase/groups'
 import { RootGate, LoginPage, RegisterPage, JoinPage, CreateGroupPage } from './pages/AuthPages.jsx'
@@ -27,6 +28,7 @@ const LibraryPage = lazy(() => import('./pages/LibraryPage.jsx'))
 const LibraryMaterialPage = lazy(() => import('./pages/LibraryPage.jsx').then((m) => ({ default: m.LibraryMaterialPage })))
 const LibraryUploadPage = lazy(() => import('./pages/LibraryPage.jsx').then((m) => ({ default: m.LibraryUploadPage })))
 const LibraryCardsPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.LibraryCardsPage })))
+const LibrarySubjectPage = lazy(() => import('./pages/LibraryHome.jsx').then((m) => ({ default: m.LibrarySubjectPage })))
 const LibraryTestPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.LibraryTestPage })))
 const LibraryTrainingPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.LibraryTrainingPage })))
 const LibraryModerationPage = lazy(() => import('./pages/LibraryStudyPages.jsx').then((m) => ({ default: m.LibraryModerationPage })))
@@ -110,10 +112,16 @@ function GroupGuard({ children }) {
 
   // Группа открылась — снимаем маяк (slug мог быть переиспользован
   // новой группой) и запоминаем её как последнюю посещённую.
+  // Заодно ставим клейм факультета в профиль (если пуст) — для библиотеки.
   useEffect(() => {
     if (loading || !group || !isMember) return
     clearGroupDead(groupId)
     try { localStorage.setItem('lastGroupId', groupId) } catch { /* noop */ }
+    ensureFacultyClaim({
+      universityName: group.universityName ?? null,
+      faculty: facultyByNameOrShort(group.universityId, group.faculty)?.name ?? group.faculty ?? null,
+      universityId: group.universityId ?? null,
+    })
   }, [loading, group, isMember, groupId])
 
   if (loading) return <LoadingScreen label="Загрузка группы" />
@@ -201,6 +209,7 @@ function Shell() {
           <Route path="/library/upload" element={delayed(<LibraryUploadPage />)} />
           <Route path="/library/training" element={delayed(<LibraryTrainingPage />)} />
           <Route path="/library/moderation" element={delayed(<LibraryModerationPage />)} />
+          <Route path="/library/subject/:subjectId" element={delayed(<LibrarySubjectPage />)} />
           <Route path="/library/:materialId/cards" element={delayed(<LibraryCardsPage />)} />
           <Route path="/library/:materialId/test" element={delayed(<LibraryTestPage />)} />
           <Route path="/library/:materialId" element={delayed(<LibraryMaterialPage />)} />

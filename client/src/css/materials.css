@@ -776,6 +776,87 @@
   .toc-toggle-label { display: none; }
 }
 
+/* ---------- Табы библиотеки, папки предметов, фильтры-чипсы ---------- */
+
+.lib-tabs-row { margin-top: 18px; }
+
+.lib-subjects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 10px;
+}
+.lib-subject-folder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 92px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface-strong) 84%, transparent);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lib-subject-folder:active { background: var(--surface-soft); }
+.lib-subject-folder-name { font-weight: 720; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
+.lib-subject-folder-meta { margin-top: auto; font-size: 12.5px; color: var(--muted); }
+
+.lib-chip-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px 2px 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.lib-chip-row::-webkit-scrollbar { display: none; }
+.lib-chip {
+  flex: none;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-strong) 80%, transparent);
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 620;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lib-chip.is-active {
+  background: var(--text);
+  color: var(--surface-strong);
+  border-color: var(--text);
+}
+.lib-chip:active { transform: scale(.96); }
+.lib-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.lib-loadmore { display: flex; justify-content: center; margin-top: 18px; }
+
+/* Жалоба на материал */
+.report-input {
+  width: 100%;
+  min-height: 84px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.report-input:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+
 /* ---------- Тренажёр карточек (порт из «Очевидно», стеклянная поверхность) ---------- */
 
 .cards-page { display: flex; flex-direction: column; gap: 14px; }
