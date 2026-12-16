@@ -403,7 +403,7 @@ export default function MaterialsPage() {
                 >
                   <span className="lib-continue-title">{m.title}</span>
                   <span className="lib-continue-meta">
-                    {[m.subjectName, p?.headingText].filter(Boolean).join(' · ')}
+                    {m.subjectName}
                   </span>
                   <span className="lib-progress" aria-hidden="true"><span style={{ width: `${p.pct}%` }} /></span>
                   <span className="lib-continue-pct">{p.pct}% прочитано</span>

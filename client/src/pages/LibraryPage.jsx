@@ -41,7 +41,7 @@ function headingPlainText(h) {
   return clone.textContent.replace(/\s+/g, ' ').trim()
 }
 
-/* Индекс для поиска собирается в палитре (SearchPalette) из этих же строк. */
+/* Индекс для поиска собирается из этих же строк (mdSearchText ниже). */
 async function mdSearchText(file) {
   if (!file || file.size > 2 * 1024 * 1024) return null
   try {
@@ -117,7 +117,7 @@ export function LibraryMaterialPage() {
   const [findQuery, setFindQuery] = useState('')
   const [findHits, setFindHits] = useState(0)
   const [findIndex, setFindIndex] = useState(0)
-  const findMarksRef = useRef([])
+  const findRangesRef = useRef([])
   const findInputRef = useRef(null)
   const [visOpen, setVisOpen] = useState(false)
   const [resolvedUrl, setResolvedUrl] = useState(null)
@@ -228,26 +228,36 @@ export function LibraryMaterialPage() {
     }
   }, [tocOpen, visOpen])
 
-  /* Поиск внутри текущего материала: совпадения оборачиваются в <mark>
-     по текстовым узлам статьи (мимо KaTeX), листаются стрелками. */
-  const clearFindMarks = useCallback(() => {
-    for (const mark of findMarksRef.current) {
-      const parent = mark.parentNode
-      if (parent) {
-        parent.replaceChildren(...mark.childNodes)
-        parent.normalize()
-      }
-    }
-    findMarksRef.current = []
+  /* Поиск внутри текущего материала — через CSS Custom Highlight API:
+     DOM статьи не мутируется (диапазоны поверх текстовых узлов), поэтому
+     React-владение нодами не ломается и текст не портится. */
+  const clearFind = useCallback(() => {
+    findRangesRef.current = []
+    try {
+      window.CSS?.highlights?.delete('material-find')
+      window.CSS?.highlights?.delete('material-find-current')
+    } catch { /* API недоступен — подсветки и так нет */ }
   }, [])
 
   const markCurrent = useCallback((index) => {
-    findMarksRef.current.forEach((m, i) => m.classList.toggle('find-hit-current', i === index))
-    findMarksRef.current[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const range = findRangesRef.current[index]
+    if (!range) return
+    try {
+      if (window.CSS?.highlights) {
+        window.CSS.highlights.set('material-find-current', new Highlight(range))
+      }
+    } catch { /* noop */ }
+    const rect = range.getBoundingClientRect()
+    if (rect.width || rect.height) {
+      window.scrollTo({
+        top: window.scrollY + rect.top - window.innerHeight / 2,
+        behavior: 'smooth',
+      })
+    }
   }, [])
 
   const stepFind = (dir) => {
-    const total = findMarksRef.current.length
+    const total = findRangesRef.current.length
     if (!total) return
     const next = (findIndex + dir + total) % total
     setFindIndex(next)
@@ -257,7 +267,7 @@ export function LibraryMaterialPage() {
   useEffect(() => {
     if (!findOpen) return undefined
     const timer = window.setTimeout(() => {
-      clearFindMarks()
+      clearFind()
       const root = articleRef.current
       const needle = findQuery.trim().toLowerCase()
       if (!root || !needle) {
@@ -268,40 +278,37 @@ export function LibraryMaterialPage() {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
           if (!node.nodeValue) return NodeFilter.FILTER_REJECT
-          if (node.parentElement?.closest('.katex, script, style, mark')) return NodeFilter.FILTER_REJECT
+          if (node.parentElement?.closest('.katex, script, style')) return NodeFilter.FILTER_REJECT
           return NodeFilter.FILTER_ACCEPT
         },
       })
-      const textNodes = []
-      while (walker.nextNode()) textNodes.push(walker.currentNode)
-      const marks = []
-      for (const node of textNodes) {
+      const ranges = []
+      let node = walker.nextNode()
+      while (node) {
         const text = node.nodeValue
         const lower = text.toLowerCase()
         let idx = lower.indexOf(needle)
-        if (idx < 0) continue
-        const frag = document.createDocumentFragment()
-        let pos = 0
         while (idx >= 0) {
-          frag.appendChild(document.createTextNode(text.slice(pos, idx)))
-          const mark = document.createElement('mark')
-          mark.className = 'find-hit'
-          mark.textContent = text.slice(idx, idx + needle.length)
-          frag.appendChild(mark)
-          marks.push(mark)
-          pos = idx + needle.length
-          idx = lower.indexOf(needle, pos)
+          const range = document.createRange()
+          range.setStart(node, idx)
+          range.setEnd(node, idx + needle.length)
+          ranges.push(range)
+          idx = lower.indexOf(needle, idx + needle.length)
         }
-        frag.appendChild(document.createTextNode(text.slice(pos)))
-        node.parentNode.replaceChild(frag, node)
+        node = walker.nextNode()
       }
-      findMarksRef.current = marks
-      setFindHits(marks.length)
+      findRangesRef.current = ranges
+      try {
+        if (window.CSS?.highlights && ranges.length) {
+          window.CSS.highlights.set('material-find', new Highlight(...ranges))
+        }
+      } catch { /* noop */ }
+      setFindHits(ranges.length)
       setFindIndex(0)
-      if (marks.length) markCurrent(0)
+      if (ranges.length) markCurrent(0)
     }, 140)
     return () => window.clearTimeout(timer)
-  }, [findOpen, findQuery, clearFindMarks, markCurrent])
+  }, [findOpen, findQuery, clearFind, markCurrent])
 
   useEffect(() => {
     if (!findOpen) return undefined
@@ -309,16 +316,16 @@ export function LibraryMaterialPage() {
     return undefined
   }, [findOpen])
 
-  // Закрытие поиска/смена материала — снять метки и счётчик.
+  // Закрытие поиска/смена материала — снять подсветку и счётчик.
   useEffect(() => {
     if (findOpen) return undefined
     const raf = requestAnimationFrame(() => {
-      clearFindMarks()
+      clearFind()
       setFindHits(0)
       setFindIndex(0)
     })
     return () => cancelAnimationFrame(raf)
-  }, [findOpen, materialId, clearFindMarks])
+  }, [findOpen, materialId, clearFind])
 
   useEffect(() => {
     if (!material || material.kind !== 'md' || text == null) return undefined
@@ -338,12 +345,16 @@ export function LibraryMaterialPage() {
       if (pct < 1) return
       let headingId = null
       let headingText = null
+      let seenHeading = null
       const root = articleRef.current
       if (root) {
         for (const heading of root.querySelectorAll('h2, h3, h4')) {
           if (heading.getBoundingClientRect().top <= 110) {
             headingId = heading.id || headingId
-            headingText = headingPlainText(heading) || headingText
+            if (heading !== seenHeading) {
+              seenHeading = heading
+              headingText = headingPlainText(heading) || headingText
+            }
           }
         }
       }
@@ -611,7 +622,7 @@ export function LibraryMaterialPage() {
         )}
         {material.kind === 'md' && reading && reading.pct < 100 && (
           <GlassButton icon={<BookOpenText size={15} aria-hidden="true" />} onClick={continueReading}>
-            Продолжить чтение · {reading.pct}%{reading.headingText ? ` · ${reading.headingText}` : ''}
+            Продолжить чтение · {reading.pct}%
           </GlassButton>
         )}
       </div>

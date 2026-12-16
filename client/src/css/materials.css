@@ -863,13 +863,16 @@ html[data-theme='dark'] .mat-topbar::before {
 .find-btn:disabled { opacity: .4; cursor: default; }
 .find-btn:active:not(:disabled) { transform: scale(.93); }
 .find-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.find-hit {
-  background: color-mix(in srgb, var(--amber) 40%, transparent);
+/* Подсветка поиска по файлу — CSS Custom Highlight API (без мутаций DOM) */
+::highlight(material-find) {
+  background: color-mix(in srgb, var(--amber) 38%, transparent);
   color: inherit;
-  border-radius: 3px;
-  padding: 0 1px;
 }
-.find-hit-current { background: var(--amber); color: #241a05; }
+::highlight(material-find-current) {
+  background: var(--amber);
+  color: #241a05;
+}
+.find-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 @media (prefers-reduced-motion: reduce) {
   .find-bar { animation: none; }
 }

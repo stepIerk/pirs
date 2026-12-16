@@ -10,7 +10,7 @@ import {
 import { GlassButton } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import {
-  fetchFacultyMaterials, fetchFacultySubjectMaterials,
+  fetchFacultyMaterials, fetchFacultySubjectMaterials, fetchPublicMaterial,
   fetchFavorites, fetchFavoritesFull, setFavorite, fetchAllReadingProgress,
   fetchMyClaim, materialSubjectId, subjectIdOf,
 } from '../firebase/data'
@@ -108,7 +108,15 @@ export function useFavorites(uid) {
       return next
     })
     setFavorite(uid, id, on)
-    if (!on) setFavoritesFull((prev) => (prev ?? []).filter((m) => m.id !== id))
+    if (on) {
+      fetchPublicMaterial(id)
+        .then((doc) => {
+          if (doc) setFavoritesFull((prev) => ((prev ?? []).some((m) => m.id === id) ? prev : [...(prev ?? []), doc]))
+        })
+        .catch(() => {})
+    } else {
+      setFavoritesFull((prev) => (prev ?? []).filter((m) => m.id !== id))
+    }
   }
   return { favorites, favoritesFull, toggleFavorite }
 }
