@@ -709,18 +709,20 @@
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
   margin-bottom: 6px;
 }
-/* Верх экрана затемняется и плавно растворяется в блюр (как в iOS):
-   градиент + backdrop-blur с маской затухания книзу. */
+/* Верх экрана затемняется градиентом и растворяется книзу (как в iOS).
+   Без backdrop-filter на самом скриме: слой с backdrop-filter поверх
+   WebGL-стекла ломает его сэмплирование — блюр дают сами кнопки (tinted). */
 .mat-topbar::before {
   content: '';
   position: absolute;
-  inset: 0 -16px -30px;
-  background: linear-gradient(180deg, rgba(8, 8, 10, .20), rgba(8, 8, 10, 0));
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-mask-image: linear-gradient(180deg, #000 52%, transparent 97%);
-          mask-image: linear-gradient(180deg, #000 52%, transparent 97%);
+  inset: 0 -16px -34px;
+  background: linear-gradient(180deg, rgba(8, 8, 10, .34), rgba(8, 8, 10, 0));
+  -webkit-mask-image: linear-gradient(180deg, #000 56%, transparent 97%);
+          mask-image: linear-gradient(180deg, #000 56%, transparent 97%);
   pointer-events: none;
+}
+html[data-theme='dark'] .mat-topbar::before {
+  background: linear-gradient(180deg, rgba(0, 0, 0, .44), rgba(0, 0, 0, 0));
 }
 html[data-theme='dark'] .mat-topbar::before {
   background: linear-gradient(180deg, rgba(0, 0, 0, .36), rgba(0, 0, 0, 0));

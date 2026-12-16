@@ -528,13 +528,14 @@ export function LibraryMaterialPage() {
     <div className="wrap page-materials">
       <div className="mat-topbar">
         <div className="mat-toolbar">
-          <GlassButton size="lg" icon={<ArrowLeft size={18} aria-hidden="true" />} onClick={goBack}>
+          <GlassButton material="tinted" size="lg" icon={<ArrowLeft size={18} aria-hidden="true" />} onClick={goBack}>
             <span className="mat-tb-label">К материалам</span>
           </GlassButton>
           <div className="mat-toolbar-right">
-            <GlassButton
-              size="lg"
-              className="mat-round-btn"
+          <GlassButton
+            material="tinted"
+            size="lg"
+            className="mat-round-btn"
               icon={<Search size={18} aria-hidden="true" />}
               aria-label={findOpen ? 'Закрыть поиск в материале' : 'Найти в материале'}
               aria-pressed={findOpen}

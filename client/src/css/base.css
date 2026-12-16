@@ -97,10 +97,17 @@ html {
      переносы текста). Без этого браузер «якорит» прокрутку страницы на
      меняющемся контенте и после свайпа содержимое резко подпрыгивает вверх */
   overflow-anchor: none;
+  /* clip на корне: горизонтального скролла страницы нет вообще,
+     sticky при этом не ломается (в отличие от hidden). */
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
+  /* clip вместо hidden: не создаёт scroll-контейнер и не ломает sticky;
+     срезает случайные горизонтальные переполнения (скрим тулбара,
+     бейджи таббара, широкие формулы) вместо горизонтального скролла. */
+  overflow-x: clip;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI',
     Roboto, Arial, sans-serif;
   color: var(--text);
