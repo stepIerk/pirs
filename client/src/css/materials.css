@@ -730,13 +730,6 @@ html[data-theme='dark'] .mat-topbar::before {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-strong) 78%, transparent);
-  backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, .1);
 }
 .mat-toolbar button { touch-action: manipulation; }
 .mat-toolbar-right {
@@ -863,14 +856,18 @@ html[data-theme='dark'] .mat-topbar::before {
 .find-btn:disabled { opacity: .4; cursor: default; }
 .find-btn:active:not(:disabled) { transform: scale(.93); }
 .find-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-/* Подсветка поиска по файлу — CSS Custom Highlight API (без мутаций DOM) */
+/* Подсветка поиска по файлу — CSS Custom Highlight API (без мутаций DOM):
+   белый фон, чёрный текст; текущий хит — плотнее и с подчёркиванием. */
 ::highlight(material-find) {
-  background: color-mix(in srgb, var(--amber) 38%, transparent);
-  color: inherit;
+  background: rgba(255, 255, 255, .82);
+  color: #111;
 }
 ::highlight(material-find-current) {
-  background: var(--amber);
-  color: #241a05;
+  background: #fff;
+  color: #000;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 .find-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 @media (prefers-reduced-motion: reduce) {

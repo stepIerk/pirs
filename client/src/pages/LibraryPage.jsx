@@ -745,7 +745,8 @@ export function LibraryMaterialPage() {
           <input
             ref={findInputRef}
             className="find-input"
-            type="search"
+            type="text"
+            inputMode="search"
             aria-label="Найти в материале"
             placeholder="Найти в материале…"
             value={findQuery}
