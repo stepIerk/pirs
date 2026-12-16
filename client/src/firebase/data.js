@@ -450,12 +450,35 @@ export async function addPublicMaterial(data) {
     ...data,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   })
+  invalidateLibraryCaches()
   return ref
 }
 
 /* Короткий кэш списка библиотеки в памяти сессии: список → страница
    материала → тренировка не должны перечитывать коллекцию каждый раз. */
 let publicListCache = null
+
+/* Сессионные кэши библиотеки: документы материалов (TTL 5 мин) и первые
+   страницы scoped-выборок (TTL 60 c). Повторные открытия материала/вкладок
+   в пределах сессии не ходят в сеть; мутации сбрасывают всё разом. */
+const materialDocCache = new Map() // id -> { doc, at }
+const scopedCache = new Map() // key -> { value, at }
+
+export function invalidateLibraryCaches(id) {
+  publicListCache = null
+  scopedCache.clear()
+  if (id) materialDocCache.delete(id)
+  else materialDocCache.clear()
+}
+
+function scopedGet(key) {
+  const hit = scopedCache.get(key)
+  return hit && Date.now() - hit.at < 60_000 ? hit.value : null
+}
+
+function scopedSet(key, value) {
+  scopedCache.set(key, { value, at: Date.now() })
+}
 
 /** Пул опубликованных факультетских материалов (для тренировок и палитры).
     Один разовый запрос, кэш сессии 60 c. Правила требуют equality по
@@ -485,13 +508,20 @@ export async function fetchPublicMaterials(force = false) {
 
 export async function fetchPublicMaterial(id) {
   if (!db || !id) return null
+  const hit = materialDocCache.get(id)
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.doc
   const snap = await getDoc(doc(db, 'publicMaterials', id))
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null
+  const row = snap.exists() ? { id: snap.id, ...snap.data() } : null
+  if (row) materialDocCache.set(id, { doc: row, at: Date.now() })
+  return row
 }
 
 /** Публичные материалы по названию предмета — один разовый запрос на страницу предмета. */
 export async function fetchPublicForSubject(subjectName) {
   if (!db || !subjectName) return []
+  const cacheKey = `fps:${subjectName}`
+  const cached = scopedGet(cacheKey)
+  if (cached) return cached
   const base = [
     where('visibility', '==', 'faculty'),
     where('status', '==', 'published'),
@@ -503,7 +533,11 @@ export async function fetchPublicForSubject(subjectName) {
       orderBy('createdAt', 'desc'),
       limit(20),
     ))
-    if (byId.docs.length) return byId.docs.map((d) => ({ id: d.id, ...d.data() }))
+    if (byId.docs.length) {
+      const rows = byId.docs.map((d) => ({ id: d.id, ...d.data() }))
+      scopedSet(cacheKey, rows)
+      return rows
+    }
   } catch (err) { console.error('fetchPublicForSubject(id):', err) }
   try {
     const byName = await getDocs(query(
@@ -512,7 +546,9 @@ export async function fetchPublicForSubject(subjectName) {
       orderBy('createdAt', 'desc'),
       limit(20),
     ))
-    return byName.docs.map((d) => ({ id: d.id, ...d.data() }))
+    const rows = byName.docs.map((d) => ({ id: d.id, ...d.data() }))
+    scopedSet(cacheKey, rows)
+    return rows
   } catch (err) {
     console.error('fetchPublicForSubject(name):', err)
     return []
@@ -532,22 +568,35 @@ async function pageQuery(constraints, pageSize, cursor) {
   }
 }
 
-/** Материалы факультета с пагинацией: order — 'recent' (createdAt) | 'top' (favCount). */
+/** Материалы факультета с пагинацией: order — 'recent' (createdAt) | 'top' (favCount).
+    Первая страница кэшируется на 60 c (повторные открытия вкладки — без сети). */
 export async function fetchFacultyMaterials({ universityName, faculty, order = 'recent', pageSize = 30, cursor = null } = {}) {
   if (!db || !universityName || !faculty) return { items: [], cursor: null, done: true }
-  return pageQuery([
+  const key = !cursor ? `fac:${universityName}|${faculty}|${order}|${pageSize}` : null
+  if (key) {
+    const cached = scopedGet(key)
+    if (cached) return cached
+  }
+  const result = await pageQuery([
     where('visibility', '==', 'faculty'),
     where('status', '==', 'published'),
     where('universityName', '==', universityName),
     where('faculty', '==', faculty),
     orderBy(order === 'top' ? 'favCount' : 'createdAt', 'desc'),
   ], pageSize, cursor)
+  if (key) scopedSet(key, result)
+  return result
 }
 
 /** Материалы одного предмета факультета с пагинацией (страница предмета). */
 export async function fetchFacultySubjectMaterials({ universityName, faculty, subjectId, pageSize = 30, cursor = null } = {}) {
   if (!db || !universityName || !faculty || !subjectId) return { items: [], cursor: null, done: true }
-  return pageQuery([
+  const key = !cursor ? `facsub:${universityName}|${faculty}|${subjectId}|${pageSize}` : null
+  if (key) {
+    const cached = scopedGet(key)
+    if (cached) return cached
+  }
+  const result = await pageQuery([
     where('visibility', '==', 'faculty'),
     where('status', '==', 'published'),
     where('universityName', '==', universityName),
@@ -555,6 +604,8 @@ export async function fetchFacultySubjectMaterials({ universityName, faculty, su
     where('subjectId', '==', subjectId),
     orderBy('createdAt', 'desc'),
   ], pageSize, cursor)
+  if (key) scopedSet(key, result)
+  return result
 }
 
 /** Библиотечные загрузки конкретной группы (групповая видимость — членам;
@@ -562,6 +613,9 @@ export async function fetchFacultySubjectMaterials({ universityName, faculty, su
     правила доказывают list только по equality-ограничениям веток. */
 export async function fetchGroupPublicMaterials(groupId) {
   if (!db || !groupId) return []
+  const cacheKey = `glp:${groupId}`
+  const cached = scopedGet(cacheKey)
+  if (cached) return cached
   const byId = new Map()
   const collect = (snap) => { for (const d of snap.docs) byId.set(d.id, { id: d.id, ...d.data(), srcKind: 'library' }) }
   try {
@@ -585,13 +639,18 @@ export async function fetchGroupPublicMaterials(groupId) {
     ))
     collect(fac)
   } catch (err) { console.error('fetchGroupPublicMaterials(faculty):', err) }
-  return [...byId.values()].sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+  const rows = [...byId.values()].sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+  scopedSet(cacheKey, rows)
+  return rows
 }
 
 /** Разовые выборки файлов разделов группы (subjectFiles + notes) для вкладки «Группа».
     Один проход на открытие таба; живые подписки не держим (экономия чтений). */
 export async function fetchGroupLibraryItems(groupId) {
   if (!db || !groupId) return []
+  const cacheKey = `gli:${groupId}`
+  const cached = scopedGet(cacheKey)
+  if (cached) return cached
   const out = []
   const extKind = (urlOrPath, title) => {
     const s = `${urlOrPath || ''} ${title || ''}`.toLowerCase()
@@ -636,7 +695,9 @@ export async function fetchGroupLibraryItems(groupId) {
       })
     }
   } catch (err) { console.error('group notes:', err) }
-  return out.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+  const rows = out.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+  scopedSet(cacheKey, rows)
+  return rows
 }
 
 /** Счётчик скачиваний: одно поле, редкие записи (только по кнопке скачивания). */
@@ -663,13 +724,13 @@ export async function fetchPendingPublicMaterials(limitCount = 50) {
 export async function setPublicMaterialStatus(id, status) {
   if (!db || !id) return
   await updateDoc(doc(db, 'publicMaterials', id), { status, updatedAt: serverTimestamp() })
-  publicListCache = null
+  invalidateLibraryCaches(id)
 }
 
 export async function deletePublicMaterialDoc(id) {
   if (!db || !id) return
   await deleteDoc(doc(db, 'publicMaterials', id))
-  publicListCache = null
+  invalidateLibraryCaches(id)
 }
 
 /* ------------------------------------------------------------------ */
@@ -1275,7 +1336,7 @@ export async function setMaterialVisibility(material, dir, { groupId = null, gro
     patch.groupName = groupName
   }
   await updateDoc(doc(db, 'publicMaterials', material.id), patch)
-  publicListCache = null
+  invalidateLibraryCaches(material.id)
 }
 
 /** Документ группового файла (папка предмета или конспект урока) для
@@ -1407,7 +1468,7 @@ export async function deleteGroup(groupId, { idToken } = {}) {
   await deleteDoc(groupDocRef(gid, 'members', myUid))
     .catch((err) => console.error('own member doc:', err))
 
-  publicListCache = null
+  invalidateLibraryCaches()
   return { filesDeleted, members: memberUids.length }
 }
 
@@ -1449,7 +1510,7 @@ export async function deleteAccount({ password } = {}) {
       const batch = writeBatch(db)
       snap.docs.forEach((d) => batch.delete(d.ref))
       await batch.commit()
-      publicListCache = null
+      invalidateLibraryCaches()
     }
   } catch (err) {
     console.error('public materials cleanup:', err)

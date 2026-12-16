@@ -41,6 +41,11 @@ function headingPlainText(h) {
   return clone.textContent.replace(/\s+/g, ' ').trim()
 }
 
+/* Кэш текстов файлов материалов в памяти сессии: повторное открытие того же
+   материала не качает MD заново. Ключ — storagePath (у групповых файлов
+   presigned-URL каждый раз новый, адрес файла при этом тот же). */
+const materialTextCache = new Map()
+
 /* Индекс для поиска собирается из этих же строк (mdSearchText ниже). */
 async function mdSearchText(file) {
   if (!file || file.size > 2 * 1024 * 1024) return null
@@ -158,10 +163,18 @@ export function LibraryMaterialPage() {
   useEffect(() => {
     if (!material || material.kind !== 'md' || !fileUrl) return undefined
     let cancelled = false
-    fetch(fileUrl)
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    const cacheKey = material.storagePath || fileUrl
+    let pending = materialTextCache.get(cacheKey)
+    if (!pending) {
+      pending = fetch(fileUrl).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      materialTextCache.set(cacheKey, pending)
+    }
+    pending
       .then((t) => { if (!cancelled) setText(t) })
-      .catch(() => { if (!cancelled) setTextError('Не удалось загрузить текст материала — скачайте файл кнопкой выше.') })
+      .catch(() => {
+        if (materialTextCache.get(cacheKey) === pending) materialTextCache.delete(cacheKey)
+        if (!cancelled) setTextError('Не удалось загрузить текст материала — скачайте файл кнопкой выше.')
+      })
     return () => { cancelled = true }
   }, [material, fileUrl])
 
