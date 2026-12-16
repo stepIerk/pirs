@@ -281,13 +281,14 @@
 .library-meta { margin: 0 2px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
 .library-meta span { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 
-.library-detail-head { display: flex; flex-direction: column; gap: 8px; }
+.library-detail-head { display: flex; flex-direction: column; gap: 7px; margin-top: 22px; }
 
 .library-detail-title {
   margin: 0;
-  font-size: clamp(26px, 6vw, 36px);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  font-size: clamp(28px, 5.5vw, 40px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
@@ -698,228 +699,127 @@
   .palette { width: 100%; height: 100dvh; max-height: none; border: none; border-radius: 0; }
 }
 
-/* ---------- Оглавление материала: мобильный аккордеон / десктопный сайдбар ---------- */
+/* ---------- Липкий тулбар материала (стеклянная «пилюля») ---------- */
 
-.library-article-layout {
+.mat-toolbar {
+  position: sticky;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 78%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .1);
+}
+.mat-toolbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mat-tb-label { white-space: nowrap; }
+@media (max-width: 639px) {
+  .mat-tb-label { display: none; }
+}
+.mat-tb-fav[aria-pressed='true'] { color: var(--amber-on); }
+
+/* Полоса прогресса чтения — нижний край тулбара */
+.mat-progress {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 5px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  overflow: hidden;
+}
+.mat-progress span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  border-radius: 999px;
+  transition: width .2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mat-progress span { transition: none; }
+}
+
+/* ---------- Оглавление поверх текста: центрированный стеклянный шит ---------- */
+
+.toc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, .3);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.toc-sheet {
+  width: min(480px, 100%);
+  max-height: min(74dvh, 620px);
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  align-items: stretch;
-  min-width: 0;
-}
-.toc-panel {
   border: 1px solid var(--line);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--surface-strong) 84%, transparent);
-  backdrop-filter: blur(14px) saturate(1.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  padding: 10px 12px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--surface-strong) 92%, transparent);
+  backdrop-filter: blur(26px) saturate(1.6);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .25);
+  overflow: hidden;
+  animation: toc-in .22s ease-out;
 }
-.toc-toggle {
+@keyframes toc-in {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+}
+.toc-sheet-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  min-height: 42px;
-  padding: 4px 6px;
-  border: none;
-  background: none;
-  font: inherit;
-  font-weight: 720;
-  color: inherit;
-  cursor: pointer;
+  gap: 12px;
+  padding: 16px 14px 10px 20px;
 }
-.toc-list { display: flex; flex-direction: column; padding: 4px 0 4px; }
+.toc-sheet-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 740;
+  letter-spacing: -0.01em;
+}
+.toc-sheet-list {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 4px 10px 14px;
+  overscroll-behavior: contain;
+}
 .toc-item {
   display: block;
   width: 100%;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background: none;
   font: inherit;
-  font-size: 13.5px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.45;
   color: var(--muted);
   text-align: left;
   cursor: pointer;
 }
-.toc-item[data-level='3'] { padding-left: 23px; font-size: 13px; }
+.toc-item[data-level='3'] { padding-left: 26px; font-size: 13.5px; }
 .toc-item:hover { color: var(--text); background: var(--surface-soft); }
 .toc-item.is-active { color: var(--text); background: var(--surface-soft); font-weight: 680; }
 .toc-item:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
-
-@media (max-width: 1023px) {
-  .toc-list.is-collapsed { display: none; }
-}
-@media (min-width: 1024px) {
-  .library-article-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 254px;
-    gap: 30px;
-    align-items: start;
-  }
-  .library-md { grid-column: 1; grid-row: 1; }
-  .toc-panel {
-    grid-column: 2;
-    grid-row: 1;
-    position: sticky;
-    top: 92px;
-  }
-  .toc-toggle { display: none; }
-  .toc-toggle-label { font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: .02em; padding: 4px 6px 8px; }
-}
-@media (min-width: 1024px) {
-  .toc-toggle-label { display: block; }
-}
-@media (max-width: 1023.98px) {
-  .toc-toggle-label { display: none; }
-}
-
-/* Бейдж выбранного факультета: стеклянная пилюля с иконкой */
-.faculty-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
-  margin-top: 18px;
-  padding: 8px 18px 8px 9px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-strong) 82%, transparent);
-  backdrop-filter: blur(14px) saturate(1.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  max-width: 100%;
-}
-.faculty-badge-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--muted);
-}
-.faculty-badge-text {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px 8px;
-  font-size: 11px;
-  min-width: 0;
-}
-.faculty-badge-text strong { font-weight: 720; letter-spacing: -0.01em; }
-.faculty-badge-text span { color: var(--muted); }
-
-/* ---------- Табы библиотеки, папки предметов, фильтры-чипсы ---------- */
-
-
-.lib-subjects-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
-  gap: 10px;
-}
-.lib-subject-folder {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-height: 92px;
-  padding: 15px 16px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--surface-strong) 84%, transparent);
-  backdrop-filter: blur(14px) saturate(1.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  min-height: 180px;
-}
-.lib-subject-folder:active { background: var(--surface-soft); }
-.lib-subject-folder-name { font-weight: 720; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
-.lib-subject-folder-meta { margin-top: auto; font-size: 12.5px; color: var(--muted); }
-
-.lib-chip-row {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 12px 2px 4px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.lib-chip-row::-webkit-scrollbar { display: none; }
-.lib-chip {
-  flex: none;
-  min-height: 38px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-strong) 80%, transparent);
-  backdrop-filter: blur(12px) saturate(1.5);
-  -webkit-backdrop-filter: blur(12px) saturate(1.5);
-  color: var(--muted);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 620;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.lib-chip.is-active {
-  background: var(--text);
-  color: var(--surface-strong);
-  border-color: var(--text);
-}
-.lib-chip:active { transform: scale(.96); }
-.lib-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-
-.lib-loadmore { display: flex; justify-content: center; margin-top: 18px; }
-
-/* Жалоба на материал */
-.report-input {
-  width: 100%;
-  min-height: 84px;
-  padding: 11px 13px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface-soft);
-  color: var(--text);
-  font: inherit;
-  font-size: 14.5px;
-  line-height: 1.5;
-  resize: vertical;
-}
-.report-input:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
-
-/* Буквенный тайл предмета: приглушённый оттенок по хэшу названия —
-   предметы различаются цветом, но без крика; база остаётся монохромной. */
-.subject-tile {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  background: color-mix(in srgb, hsl(var(--subj-h, 220) 42% 52%) 15%, var(--surface-soft));
-  color: hsl(var(--subj-h, 220) 42% 34%);
-}
-html[data-theme='dark'] .subject-tile {
-  background: color-mix(in srgb, hsl(var(--subj-h, 220) 50% 62%) 20%, var(--surface-soft));
-  color: hsl(var(--subj-h, 220) 62% 76%);
-}
-.subject-tile-neutral {
-  background: var(--surface-soft);
-  color: var(--muted);
-}
-.subject-tile-sm {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  font-size: 16px;
+@media (prefers-reduced-motion: reduce) {
+  .toc-sheet { animation: none; }
 }
 
 /* ---------- Тренажёр карточек (порт из «Очевидно», стеклянная поверхность) ---------- */

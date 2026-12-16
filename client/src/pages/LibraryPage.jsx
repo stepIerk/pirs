@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, Download, FileCheck, Flag, FlipHorizontal, Link2, ListTree, Lock, Search, Share2, Star } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChevronLeft, ChevronRight, Download, FileCheck, Flag, FlipHorizontal, Link2, ListTree, Lock, Search, Share2, Star, X } from 'lucide-react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
@@ -210,6 +210,19 @@ export function LibraryMaterialPage() {
     return () => cancelAnimationFrame(raf)
   }, [text])
 
+  // Оглавление-шит: Esc закрывает, фон страницы не прокручивается.
+  useEffect(() => {
+    if (!tocOpen) return undefined
+    const onKey = (event) => { if (event.key === 'Escape') setTocOpen(false) }
+    window.addEventListener('keydown', onKey)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [tocOpen])
+
   // Список для палитры подгружаем при открытии (кэш публичного списка — в data.js).
   useEffect(() => {
     if (!paletteOpen || paletteItems) return undefined
@@ -286,6 +299,8 @@ export function LibraryMaterialPage() {
     material.teacher,
     material.anonymous ? 'Анонимно' : material.authorName,
     material.groupName ? `группа ${material.groupName}` : (material.groupId ? `группа ${material.groupId}` : null),
+    material.universityName,
+    material.faculty,
     material.favCount > 0 ? `★ ${material.favCount}` : null,
     formatDate(material.createdAt),
   ].filter(Boolean).join(' · ')
@@ -382,6 +397,12 @@ export function LibraryMaterialPage() {
     navigate(gid ? `/g/${gid}/materials` : '/')
   }
 
+  const openFile = () => {
+    if (!fileUrl) return
+    if (user) bumpPublicDownloads(material.id)
+    window.open(fileUrl, '_blank', 'noopener')
+  }
+
   const continueReading = () => {
     const saved = reading
     if (!saved) return
@@ -406,44 +427,64 @@ export function LibraryMaterialPage() {
 
   return (
     <div className="wrap page-materials">
-      <div className="subject-page-head">
-        <GlassButton icon={<ArrowLeft />} onClick={goBack}>К материалам</GlassButton>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <div className="mat-toolbar">
+        <GlassButton size="lg" icon={<ArrowLeft size={18} aria-hidden="true" />} onClick={goBack}>
+          <span className="mat-tb-label">К материалам</span>
+        </GlassButton>
+        <div className="mat-toolbar-right">
           <GlassButton
-            icon={<Search size={17} aria-hidden="true" />}
+            size="lg"
+            className="w-10 !px-0"
+            icon={<Search size={18} aria-hidden="true" />}
             aria-label="Поиск по библиотеке"
             onClick={() => setPaletteOpen(true)}
           />
-          <GlassButton
-            icon={<Star size={17} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />}
-            aria-label={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
-            aria-pressed={isFav}
-            style={isFav ? { color: 'var(--amber-on)' } : undefined}
-            onClick={toggleFav}
-          />
+          <GlassButtonGroup aria-label="Действия с материалом" size="lg">
+            {tocItems.length > 1 && (
+              <GlassButtonGroupItem
+                reveal="Содержание"
+                className="sm:[--glass-open:1]"
+                aria-label="Содержание"
+                onClick={() => setTocOpen(true)}
+              >
+                <ListTree size={18} aria-hidden="true" />
+              </GlassButtonGroupItem>
+            )}
+            {(material.storagePath || material.url) && material.kind !== 'link' && (
+              <GlassButtonGroupItem
+                reveal="Скачать"
+                className="sm:[--glass-open:1]"
+                aria-label="Скачать файл"
+                disabled={!fileUrl}
+                onClick={openFile}
+              >
+                <Download size={18} aria-hidden="true" />
+              </GlassButtonGroupItem>
+            )}
+            <GlassButtonGroupItem
+              reveal={isFav ? 'В избранном' : 'В избранное'}
+              className={`sm:[--glass-open:1]${isFav ? ' mat-tb-fav' : ''}`}
+              aria-label={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
+              aria-pressed={isFav}
+              onClick={toggleFav}
+            >
+              <Star size={18} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
         </div>
+        {material.kind === 'md' && (reading || livePct > 0) && (
+          <div className="mat-progress" aria-hidden="true">
+            <span style={{ width: `${livePct || reading?.pct || 0}%` }} />
+          </div>
+        )}
       </div>
 
       <header className="library-detail-head">
         <h1 className="library-detail-title">{material.title}</h1>
         <p className="muted" style={{ margin: 0 }}>{meta}</p>
-        {material.universityName || material.faculty ? (
-          <p className="muted" style={{ margin: 0 }}>{[material.universityName, material.faculty].filter(Boolean).join(' · ')}</p>
-        ) : null}
       </header>
 
       <div className="library-actions">
-        {fileUrl && material.kind !== 'link' && (
-          <GlassButton
-            icon={<Download />}
-            onClick={() => {
-              if (user) bumpPublicDownloads(material.id)
-              window.open(fileUrl, '_blank', 'noopener')
-            }}
-          >
-            Скачать файл
-          </GlassButton>
-        )}
         {material.kind === 'link' && fileUrl && (
           <GlassButton
             material="tinted"
@@ -554,12 +595,6 @@ export function LibraryMaterialPage() {
       )}
       {reportSent && <p className="muted" style={{ marginTop: 8 }}>Жалоба отправлена администрации. Спасибо!</p>}
 
-      {material.kind === 'md' && (reading || livePct > 0) && (
-        <div className="reading-progress-bar" aria-hidden="true">
-          <span style={{ width: `${livePct || reading?.pct || 0}%` }} />
-        </div>
-      )}
-
       {material.kind === 'pdf' && fileUrl && <PdfViewer url={fileUrl} />}
       {material.kind === 'md' && (
         text == null && !textError
@@ -567,47 +602,46 @@ export function LibraryMaterialPage() {
           : textError
             ? <p className="form-error">{textError}</p>
             : (
-              <div className="library-article-layout">
-                {tocItems.length > 1 && (
-                  <aside className="toc-panel" aria-label="Содержание">
-                    <button
-                      type="button"
-                      className="toc-toggle"
-                      aria-expanded={tocOpen}
-                      onClick={() => setTocOpen((v) => !v)}
-                    >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <ListTree size={16} aria-hidden="true" /> Содержание
-                      </span>
-                      <ChevronDown
-                        size={16}
-                        aria-hidden="true"
-                        style={{ transform: tocOpen ? 'rotate(180deg)' : undefined }}
-                      />
-                    </button>
-                    <span className="toc-toggle-label" aria-hidden="true">Содержание</span>
-                    <nav className={tocOpen ? 'toc-list' : 'toc-list is-collapsed'} aria-label="Разделы материала">
-                      {tocItems.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          data-level={item.level}
-                          className={`toc-item${activeHeading === item.id ? ' is-active' : ''}`}
-                          onClick={() => {
-                            document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                            setTocOpen(false)
-                          }}
-                        >
-                          {item.text}
-                        </button>
-                      ))}
-                    </nav>
-                  </aside>
-                )}
-                <div className="library-md" ref={articleRef}><Markdown source={text} /></div>
-              </div>
+              <div className="library-md" ref={articleRef}><Markdown source={text} /></div>
             )
       )}
+      {tocOpen && tocItems.length > 1 && (
+        <div
+          className="toc-overlay"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setTocOpen(false) }}
+        >
+          <aside className="toc-sheet" role="dialog" aria-modal="true" aria-label="Содержание">
+            <div className="toc-sheet-head">
+              <h2>Содержание</h2>
+              <button
+                type="button"
+                className="palette-close toc-close"
+                aria-label="Закрыть содержание"
+                onClick={() => setTocOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <nav className="toc-sheet-list" aria-label="Разделы материала">
+              {tocItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-level={item.level}
+                  className={`toc-item${activeHeading === item.id ? ' is-active' : ''}`}
+                  onClick={() => {
+                    document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    setTocOpen(false)
+                  }}
+                >
+                  {item.text}
+                </button>
+              ))}
+            </nav>
+          </aside>
+        </div>
+      )}
+
       {(material.kind === 'cards' || material.kind === 'test') && (
         <p className="muted">
           {material.kind === 'cards'
