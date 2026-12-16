@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, BookOpenText, ChevronLeft, ChevronRight, Download, FileCheck, Flag, FlipHorizontal, Link2, ListTree, Lock, Search, Share2, Star, X } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, FileCheck, Flag, FlipHorizontal, Globe, Link2, ListTree, Lock, Search, Star, X } from 'lucide-react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
@@ -9,7 +9,7 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import {
-  fetchPublicMaterials, fetchPublicMaterial, addPublicMaterial, addLessonLink, bumpPublicDownloads,
+  fetchPublicMaterial, addPublicMaterial, addLessonLink, bumpPublicDownloads,
   fetchReadingProgress, saveReadingProgress, fetchFavorites, setFavorite,
   submitReport, setMaterialVisibility, subjectIdOf, teacherIdOf, fetchMyClaim,
 } from '../firebase/data'
@@ -19,7 +19,6 @@ import { useAuth } from '../context/AuthContext'
 import { askConfirm } from '../components/ConfirmDialog.jsx'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import Markdown from '../components/library/Markdown.jsx'
-import SearchPalette from '../components/library/SearchPalette.jsx'
 import { parseCards } from '../components/library/cards.js'
 import { parseTests } from '../components/library/tests.js'
 import { TYPE_LABELS, typeLabel } from '../components/library/typeLabels.js'
@@ -114,15 +113,19 @@ export function LibraryMaterialPage() {
   const [tocItems, setTocItems] = useState([])
   const [activeHeading, setActiveHeading] = useState(null)
   const [tocOpen, setTocOpen] = useState(false)
-  const [paletteOpen, setPaletteOpen] = useState(false)
-  const [paletteItems, setPaletteItems] = useState(null)
+  const [findOpen, setFindOpen] = useState(false)
+  const [findQuery, setFindQuery] = useState('')
+  const [findHits, setFindHits] = useState(0)
+  const [findIndex, setFindIndex] = useState(0)
+  const findMarksRef = useRef([])
+  const findInputRef = useRef(null)
+  const [visOpen, setVisOpen] = useState(false)
   const [resolvedUrl, setResolvedUrl] = useState(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportReason, setReportReason] = useState('')
   const [reportSent, setReportSent] = useState(false)
   const [shareBusy, setShareBusy] = useState(false)
   const [shareNote, setShareNote] = useState('')
-  const [shareGroupOpen, setShareGroupOpen] = useState(false)
   const [pickedShareGroup, setPickedShareGroup] = useState('')
   const isFav = favSet.has(materialId)
 
@@ -212,8 +215,10 @@ export function LibraryMaterialPage() {
 
   // Оглавление-шит: Esc закрывает, фон страницы не прокручивается.
   useEffect(() => {
-    if (!tocOpen) return undefined
-    const onKey = (event) => { if (event.key === 'Escape') setTocOpen(false) }
+    if (!tocOpen && !visOpen) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') { setTocOpen(false); setVisOpen(false) }
+    }
     window.addEventListener('keydown', onKey)
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -221,15 +226,99 @@ export function LibraryMaterialPage() {
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = previousOverflow
     }
-  }, [tocOpen])
+  }, [tocOpen, visOpen])
 
-  // Список для палитры подгружаем при открытии (кэш публичного списка — в data.js).
+  /* Поиск внутри текущего материала: совпадения оборачиваются в <mark>
+     по текстовым узлам статьи (мимо KaTeX), листаются стрелками. */
+  const clearFindMarks = useCallback(() => {
+    for (const mark of findMarksRef.current) {
+      const parent = mark.parentNode
+      if (parent) {
+        parent.replaceChildren(...mark.childNodes)
+        parent.normalize()
+      }
+    }
+    findMarksRef.current = []
+  }, [])
+
+  const markCurrent = useCallback((index) => {
+    findMarksRef.current.forEach((m, i) => m.classList.toggle('find-hit-current', i === index))
+    findMarksRef.current[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [])
+
+  const stepFind = (dir) => {
+    const total = findMarksRef.current.length
+    if (!total) return
+    const next = (findIndex + dir + total) % total
+    setFindIndex(next)
+    markCurrent(next)
+  }
+
   useEffect(() => {
-    if (!paletteOpen || paletteItems) return undefined
-    let cancelled = false
-    fetchPublicMaterials().then((rows) => { if (!cancelled) setPaletteItems(rows) }).catch(() => {})
-    return () => { cancelled = true }
-  }, [paletteOpen, paletteItems])
+    if (!findOpen) return undefined
+    const timer = window.setTimeout(() => {
+      clearFindMarks()
+      const root = articleRef.current
+      const needle = findQuery.trim().toLowerCase()
+      if (!root || !needle) {
+        setFindHits(0)
+        setFindIndex(0)
+        return
+      }
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (!node.nodeValue) return NodeFilter.FILTER_REJECT
+          if (node.parentElement?.closest('.katex, script, style, mark')) return NodeFilter.FILTER_REJECT
+          return NodeFilter.FILTER_ACCEPT
+        },
+      })
+      const textNodes = []
+      while (walker.nextNode()) textNodes.push(walker.currentNode)
+      const marks = []
+      for (const node of textNodes) {
+        const text = node.nodeValue
+        const lower = text.toLowerCase()
+        let idx = lower.indexOf(needle)
+        if (idx < 0) continue
+        const frag = document.createDocumentFragment()
+        let pos = 0
+        while (idx >= 0) {
+          frag.appendChild(document.createTextNode(text.slice(pos, idx)))
+          const mark = document.createElement('mark')
+          mark.className = 'find-hit'
+          mark.textContent = text.slice(idx, idx + needle.length)
+          frag.appendChild(mark)
+          marks.push(mark)
+          pos = idx + needle.length
+          idx = lower.indexOf(needle, pos)
+        }
+        frag.appendChild(document.createTextNode(text.slice(pos)))
+        node.parentNode.replaceChild(frag, node)
+      }
+      findMarksRef.current = marks
+      setFindHits(marks.length)
+      setFindIndex(0)
+      if (marks.length) markCurrent(0)
+    }, 140)
+    return () => window.clearTimeout(timer)
+  }, [findOpen, findQuery, clearFindMarks, markCurrent])
+
+  useEffect(() => {
+    if (!findOpen) return undefined
+    if (window.matchMedia('(pointer: fine)').matches) findInputRef.current?.focus()
+    return undefined
+  }, [findOpen])
+
+  // Закрытие поиска/смена материала — снять метки и счётчик.
+  useEffect(() => {
+    if (findOpen) return undefined
+    const raf = requestAnimationFrame(() => {
+      clearFindMarks()
+      setFindHits(0)
+      setFindIndex(0)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [findOpen, materialId, clearFindMarks])
 
   useEffect(() => {
     if (!material || material.kind !== 'md' || text == null) return undefined
@@ -364,7 +453,6 @@ export function LibraryMaterialPage() {
         idToken,
       })
       await refreshMaterial()
-      setShareGroupOpen(false)
       setShareNote('Теперь материал виден только вашей группе.')
     } catch (err) {
       console.error('share to group:', err)
@@ -427,56 +515,64 @@ export function LibraryMaterialPage() {
 
   return (
     <div className="wrap page-materials">
-      <div className="mat-toolbar">
-        <GlassButton size="lg" icon={<ArrowLeft size={18} aria-hidden="true" />} onClick={goBack}>
-          <span className="mat-tb-label">К материалам</span>
-        </GlassButton>
-        <div className="mat-toolbar-right">
-          <GlassButton
-            size="lg"
-            className="w-10 !px-0"
-            icon={<Search size={18} aria-hidden="true" />}
-            aria-label="Поиск по библиотеке"
-            onClick={() => setPaletteOpen(true)}
-          />
-          <GlassButtonGroup aria-label="Действия с материалом" size="lg">
-            {tocItems.length > 1 && (
+      <div className="mat-topbar">
+        <div className="mat-toolbar">
+          <GlassButton size="lg" icon={<ArrowLeft size={18} aria-hidden="true" />} onClick={goBack}>
+            <span className="mat-tb-label">К материалам</span>
+          </GlassButton>
+          <div className="mat-toolbar-right">
+            <GlassButton
+              size="lg"
+              className="mat-round-btn"
+              icon={<Search size={18} aria-hidden="true" />}
+              aria-label={findOpen ? 'Закрыть поиск в материале' : 'Найти в материале'}
+              aria-pressed={findOpen}
+              onClick={() => setFindOpen((v) => !v)}
+            />
+            <GlassButtonGroup aria-label="Действия с материалом" size="lg">
+              {tocItems.length > 1 && (
+                <GlassButtonGroupItem aria-label="Содержание" onClick={() => setTocOpen(true)}>
+                  <ListTree size={18} aria-hidden="true" />
+                  <span className="mat-tb-label">Содержание</span>
+                </GlassButtonGroupItem>
+              )}
+              {(material.storagePath || material.url) && material.kind !== 'link' && (
+                <GlassButtonGroupItem
+                  aria-label="Скачать файл"
+                  disabled={!fileUrl}
+                  onClick={openFile}
+                >
+                  <Download size={18} aria-hidden="true" />
+                  <span className="mat-tb-label">Скачать файл</span>
+                </GlassButtonGroupItem>
+              )}
               <GlassButtonGroupItem
-                reveal="Содержание"
-                className="sm:[--glass-open:1]"
-                aria-label="Содержание"
-                onClick={() => setTocOpen(true)}
+                aria-label="Видимость материала"
+                onClick={() => setVisOpen(true)}
               >
-                <ListTree size={18} aria-hidden="true" />
+                {material.visibility === 'group'
+                  ? <Lock size={18} aria-hidden="true" />
+                  : <Globe size={18} aria-hidden="true" />}
+                <span className="mat-tb-label">{material.visibility === 'group' ? 'Только группа' : 'Факультет'}</span>
               </GlassButtonGroupItem>
-            )}
-            {(material.storagePath || material.url) && material.kind !== 'link' && (
               <GlassButtonGroupItem
-                reveal="Скачать"
-                className="sm:[--glass-open:1]"
-                aria-label="Скачать файл"
-                disabled={!fileUrl}
-                onClick={openFile}
+                className={isFav ? 'mat-tb-fav' : undefined}
+                aria-label={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
+                aria-pressed={isFav}
+                onClick={toggleFav}
               >
-                <Download size={18} aria-hidden="true" />
+                <Star size={18} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
+                <span className="mat-tb-label">{isFav ? 'В избранном' : 'В избранное'}</span>
               </GlassButtonGroupItem>
-            )}
-            <GlassButtonGroupItem
-              reveal={isFav ? 'В избранном' : 'В избранное'}
-              className={`sm:[--glass-open:1]${isFav ? ' mat-tb-fav' : ''}`}
-              aria-label={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
-              aria-pressed={isFav}
-              onClick={toggleFav}
-            >
-              <Star size={18} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
-            </GlassButtonGroupItem>
-          </GlassButtonGroup>
-        </div>
-        {material.kind === 'md' && (reading || livePct > 0) && (
-          <div className="mat-progress" aria-hidden="true">
-            <span style={{ width: `${livePct || reading?.pct || 0}%` }} />
+            </GlassButtonGroup>
           </div>
-        )}
+          {material.kind === 'md' && (reading || livePct > 0) && (
+            <div className="mat-progress-tab" aria-hidden="true">
+              <span className="mat-progress-tab-fill" style={{ width: `${livePct || reading?.pct || 0}%` }} />
+              <span className="mat-progress-tab-label">{livePct || reading?.pct || 0}%</span>
+            </div>
+          )}
+        </div>
       </div>
 
       <header className="library-detail-head">
@@ -520,50 +616,11 @@ export function LibraryMaterialPage() {
         )}
       </div>
 
-      {(canShare || (user && material.authorId !== user.uid)) && (
+      {user && material.authorId !== user.uid && (
         <div className="library-actions" style={{ marginTop: 8 }}>
-          {canShare && material.visibility === 'group' && (
-            <GlassButton icon={<Share2 size={15} aria-hidden="true" />} disabled={shareBusy} onClick={doShareToFaculty}>
-              Поделиться с факультетом
-            </GlassButton>
-          )}
-          {canShare && material.visibility !== 'group' && memberships?.length > 0 && (
-            <GlassButton icon={<Lock size={15} aria-hidden="true" />} disabled={shareBusy} onClick={() => setShareGroupOpen((v) => !v)}>
-              Только для группы
-            </GlassButton>
-          )}
-          {user && material.authorId !== user.uid && (
-            <GlassButton icon={<Flag size={15} aria-hidden="true" />} onClick={() => setReportOpen((v) => !v)}>
-              Пожаловаться
-            </GlassButton>
-          )}
-        </div>
-      )}
-
-      {shareGroupOpen && canShare && (
-        <div className="library-add-box" style={{ marginTop: 10 }}>
-          <span className="muted" style={{ margin: 0 }}>Материал будет виден только выбранной группе</span>
-          {memberships.length > 1 && (
-            <GlassSelect
-              label="Группа"
-              className="w-full [&>label]:sr-only"
-              value={pickedShareGroup || null}
-              onValueChange={(v) => setPickedShareGroup(v ?? '')}
-              placeholder="Выберите группу"
-              options={memberships.map((m) => ({ value: m.groupId, label: m.groupId }))}
-            />
-          )}
-          <div className="library-actions">
-            <GlassButton
-              material="tinted"
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-              disabled={shareBusy || !(pickedShareGroup || memberships.length === 1)}
-              onClick={doShareToGroup}
-            >
-              Сделать только для группы
-            </GlassButton>
-            <GlassButton disabled={shareBusy} onClick={() => setShareGroupOpen(false)}>Отмена</GlassButton>
-          </div>
+          <GlassButton icon={<Flag size={15} aria-hidden="true" />} onClick={() => setReportOpen((v) => !v)}>
+            Пожаловаться
+          </GlassButton>
         </div>
       )}
 
@@ -671,13 +728,124 @@ export function LibraryMaterialPage() {
         </div>
       )}
 
-      {paletteOpen && paletteItems && (
-        <SearchPalette
-          items={paletteItems}
-          favorites={favSet}
-          onOpen={(id) => { setPaletteOpen(false); if (id !== materialId) navigate(`/library/${id}`) }}
-          onClose={() => setPaletteOpen(false)}
-        />
+      {findOpen && (
+        <div className="find-bar" role="search" aria-label="Поиск в материале">
+          <Search size={16} aria-hidden="true" className="find-icon" />
+          <input
+            ref={findInputRef}
+            className="find-input"
+            type="search"
+            aria-label="Найти в материале"
+            placeholder="Найти в материале…"
+            value={findQuery}
+            onChange={(e) => setFindQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                stepFind(e.shiftKey ? -1 : 1)
+              } else if (e.key === 'Escape') {
+                setFindOpen(false)
+              }
+            }}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <span className="find-count" aria-live="polite">
+            {findQuery.trim() ? (findHits ? `${findIndex + 1} / ${findHits}` : '0 / 0') : ''}
+          </span>
+          <button
+            type="button"
+            className="find-btn"
+            aria-label="Предыдущее совпадение"
+            disabled={!findHits}
+            onClick={() => stepFind(-1)}
+          >
+            <ChevronUp size={17} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="find-btn"
+            aria-label="Следующее совпадение"
+            disabled={!findHits}
+            onClick={() => stepFind(1)}
+          >
+            <ChevronDown size={17} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="find-btn"
+            aria-label="Закрыть поиск"
+            onClick={() => setFindOpen(false)}
+          >
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {visOpen && (
+        <div
+          className="toc-overlay"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setVisOpen(false) }}
+        >
+          <aside className="toc-sheet" role="dialog" aria-modal="true" aria-label="Видимость материала">
+            <div className="toc-sheet-head">
+              <h2>Видимость материала</h2>
+              <button
+                type="button"
+                className="palette-close toc-close"
+                aria-label="Закрыть"
+                onClick={() => setVisOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="vis-body">
+              <p className="muted" style={{ margin: 0 }}>
+                {material.visibility === 'group'
+                  ? `Сейчас материал виден только группе${material.groupName ? ` «${material.groupName}»` : ''}. Файлы отдаются по защищённой ссылке только участникам группы.`
+                  : 'Сейчас материал доступен всему факультету после проверки и читается по прямым ссылкам.'}
+              </p>
+              {canShare && material.visibility === 'group' && (
+                <GlassButton
+                  material="tinted"
+                  className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                  icon={<Globe size={16} aria-hidden="true" />}
+                  disabled={shareBusy}
+                  onClick={doShareToFaculty}
+                >
+                  Поделиться с факультетом
+                </GlassButton>
+              )}
+              {canShare && material.visibility !== 'group' && memberships?.length > 0 && (
+                <>
+                  {memberships.length > 1 && (
+                    <GlassSelect
+                      label="Группа"
+                      className="w-full [&>label]:sr-only"
+                      value={pickedShareGroup || null}
+                      onValueChange={(v) => setPickedShareGroup(v ?? '')}
+                      placeholder="Выберите группу"
+                      options={memberships.map((m) => ({ value: m.groupId, label: m.groupId }))}
+                    />
+                  )}
+                  <GlassButton
+                    material="tinted"
+                    className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                    icon={<Lock size={16} aria-hidden="true" />}
+                    disabled={shareBusy || !(pickedShareGroup || memberships.length === 1)}
+                    onClick={doShareToGroup}
+                  >
+                    Сделать только для группы
+                  </GlassButton>
+                </>
+              )}
+              {!canShare && (
+                <p className="muted" style={{ margin: 0 }}>Видимость меняет только автор материала.</p>
+              )}
+              {shareNote && <p className="muted" style={{ margin: 0 }}>{shareNote}</p>}
+            </div>
+          </aside>
+        </div>
       )}
     </div>
   )
