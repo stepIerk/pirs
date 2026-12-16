@@ -974,6 +974,36 @@
   .toc-sheet { animation: none; }
 }
 
+/* Буквенный тайл предмета: приглушённый оттенок по хэшу названия —
+   предметы различаются цветом, но без крика; база остаётся монохромной. */
+.subject-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  background: color-mix(in srgb, hsl(var(--subj-h, 220) 42% 52%) 15%, var(--surface-soft));
+  color: hsl(var(--subj-h, 220) 42% 34%);
+}
+html[data-theme='dark'] .subject-tile {
+  background: color-mix(in srgb, hsl(var(--subj-h, 220) 50% 62%) 20%, var(--surface-soft));
+  color: hsl(var(--subj-h, 220) 62% 76%);
+}
+.subject-tile-neutral {
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+.subject-tile-sm {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
 /* ---------- Тренажёр карточек (порт из «Очевидно», стеклянная поверхность) ---------- */
 
 .cards-page { display: flex; flex-direction: column; gap: 14px; }
