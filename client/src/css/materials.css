@@ -2,7 +2,7 @@
 /* Секции предметов — GlassAccordion-тайлы кита; карта этажей — обычный
    материал-строка отдельно внизу страницы, а не баннер сверху. */
 
-.page-materials { display: flex; flex-direction: column; gap: 14px; }
+.page-materials { display: flex; flex-direction: column; gap: 14px; padding-top: 0 !important; }
 
 .mat-list { display: flex; flex-direction: column; gap: 8px; }
 
@@ -717,7 +717,9 @@
   position: absolute;
   inset: 0 -16px -34px;
   background: linear-gradient(180deg, rgba(8, 8, 10, .34), rgba(8, 8, 10, 0));
-  -webkit-mask-image: linear-gradient(180deg, #000 56%, transparent 97%);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(180deg, #000 52%, transparent 97%);
           mask-image: linear-gradient(180deg, #000 56%, transparent 97%);
   pointer-events: none;
 }
@@ -746,56 +748,86 @@ html[data-theme='dark'] .mat-topbar::before {
 }
 .mat-tb-fav[aria-pressed='true'] { color: var(--amber-on); }
 
-/* Круглая зеркальная кнопка (поиск в материале) */
-.mat-round-btn {
-  width: 44px !important;
-  min-width: 44px !important;
-  height: 44px !important;
-  padding: 0 !important;
-  border-radius: 999px !important;
-  flex: none;
-}
-.mat-round-btn[aria-pressed='true'] {
-  background: var(--text);
-  color: var(--surface-strong);
-}
-.mat-round-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-
-/* Прогресс — вкладка-закладка, висящая из-под пилюли по центру */
-.mat-progress-tab {
-  position: absolute;
-  left: 50%;
-  top: calc(100% - 6px);
-  transform: translateX(-50%);
-  width: 104px;
-  height: 19px;
+/* Кнопки тулбара — обычный CSS-blur без WebGL-канваса: стекло кита
+   поверх другого стекла ломает backdrop-сэмплирование (артефакты). */
+.mat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px;
   border: 1px solid var(--line);
-  border-top: none;
-  border-radius: 0 0 11px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 620;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .15s ease, transform .12s ease;
+}
+.mat-btn:hover { background: color-mix(in srgb, var(--surface-strong) 90%, transparent); }
+.mat-btn:active { transform: scale(.96); }
+.mat-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.mat-btn-icon { width: 48px; padding: 0; flex: none; }
+.mat-btn[aria-pressed='true'] { background: var(--text); color: var(--surface-strong); }
+
+.mat-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+}
+.mat-group-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 620;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .15s ease, transform .12s ease;
+}
+.mat-group-item:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.mat-group-item:active { transform: scale(.95); }
+.mat-group-item:disabled { opacity: .45; cursor: default; }
+.mat-group-item:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .mat-btn, .mat-group-item { transition: none; }
+}
+
+/* Полоса прогресса чтения — тонкой линией в потоке страницы */
+.reading-progress-bar {
+  height: 3px;
+  border-radius: 999px;
   background: var(--surface-soft);
   overflow: hidden;
-  pointer-events: none;
 }
-.mat-progress-tab-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
+.reading-progress-bar span {
+  display: block;
+  height: 100%;
   background: var(--text);
   transition: width .2s ease;
 }
-.mat-progress-tab-label {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .02em;
-  font-variant-numeric: tabular-nums;
-  color: #fff;
-  mix-blend-mode: difference;
-}
 @media (prefers-reduced-motion: reduce) {
-  .mat-progress-tab-fill { transition: none; }
+  .reading-progress-bar span { transition: none; }
 }
 
 /* ---------- Поиск по текущему материалу: плавающая панель справа внизу ---------- */

@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, Chevro
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
-import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
@@ -528,37 +528,42 @@ export function LibraryMaterialPage() {
     <div className="wrap page-materials">
       <div className="mat-topbar">
         <div className="mat-toolbar">
-          <GlassButton material="tinted" size="lg" icon={<ArrowLeft size={18} aria-hidden="true" />} onClick={goBack}>
+          <button type="button" className="mat-btn" onClick={goBack}>
+            <ArrowLeft size={18} aria-hidden="true" />
             <span className="mat-tb-label">К материалам</span>
-          </GlassButton>
+          </button>
           <div className="mat-toolbar-right">
-          <GlassButton
-            material="tinted"
-            size="lg"
-            className="mat-round-btn"
-              icon={<Search size={18} aria-hidden="true" />}
+            <button
+              type="button"
+              className="mat-btn mat-btn-icon"
               aria-label={findOpen ? 'Закрыть поиск в материале' : 'Найти в материале'}
               aria-pressed={findOpen}
               onClick={() => setFindOpen((v) => !v)}
-            />
-            <GlassButtonGroup aria-label="Действия с материалом" size="lg">
+            >
+              <Search size={18} aria-hidden="true" />
+            </button>
+            <div className="mat-group" role="group" aria-label="Действия с материалом">
               {tocItems.length > 1 && (
-                <GlassButtonGroupItem aria-label="Содержание" onClick={() => setTocOpen(true)}>
+                <button type="button" className="mat-group-item" aria-label="Содержание" onClick={() => setTocOpen(true)}>
                   <ListTree size={18} aria-hidden="true" />
                   <span className="mat-tb-label">Содержание</span>
-                </GlassButtonGroupItem>
+                </button>
               )}
               {(material.storagePath || material.url) && material.kind !== 'link' && (
-                <GlassButtonGroupItem
+                <button
+                  type="button"
+                  className="mat-group-item"
                   aria-label="Скачать файл"
                   disabled={!fileUrl}
                   onClick={openFile}
                 >
                   <Download size={18} aria-hidden="true" />
                   <span className="mat-tb-label">Скачать файл</span>
-                </GlassButtonGroupItem>
+                </button>
               )}
-              <GlassButtonGroupItem
+              <button
+                type="button"
+                className="mat-group-item"
                 aria-label="Видимость материала"
                 onClick={() => setVisOpen(true)}
               >
@@ -566,24 +571,19 @@ export function LibraryMaterialPage() {
                   ? <Lock size={18} aria-hidden="true" />
                   : <Globe size={18} aria-hidden="true" />}
                 <span className="mat-tb-label">{material.visibility === 'group' ? 'Только группа' : 'Факультет'}</span>
-              </GlassButtonGroupItem>
-              <GlassButtonGroupItem
-                className={isFav ? 'mat-tb-fav' : undefined}
+              </button>
+              <button
+                type="button"
+                className={`mat-group-item${isFav ? ' mat-tb-fav' : ''}`}
                 aria-label={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
                 aria-pressed={isFav}
                 onClick={toggleFav}
               >
                 <Star size={18} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
                 <span className="mat-tb-label">{isFav ? 'В избранном' : 'В избранное'}</span>
-              </GlassButtonGroupItem>
-            </GlassButtonGroup>
-          </div>
-          {material.kind === 'md' && (reading || livePct > 0) && (
-            <div className="mat-progress-tab" aria-hidden="true">
-              <span className="mat-progress-tab-fill" style={{ width: `${livePct || reading?.pct || 0}%` }} />
-              <span className="mat-progress-tab-label">{livePct || reading?.pct || 0}%</span>
+              </button>
             </div>
-          )}
+          </div>
         </div>
       </div>
 
@@ -627,6 +627,12 @@ export function LibraryMaterialPage() {
           </GlassButton>
         )}
       </div>
+
+      {material.kind === 'md' && (reading || livePct > 0) && (
+        <div className="reading-progress-bar" aria-hidden="true">
+          <span style={{ width: `${livePct || reading?.pct || 0}%` }} />
+        </div>
+      )}
 
       {user && material.authorId !== user.uid && (
         <div className="library-actions" style={{ marginTop: 8 }}>
