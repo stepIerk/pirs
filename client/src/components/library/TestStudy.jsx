@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, RotateCcw, Shuffle, X } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
 import { isMathAnswerCorrect } from './math.js'
 import Markdown from './Markdown.jsx'
+import { Btn } from '@/components/ui/controls'
 
 // MathLive (~тяжёлый) грузится только когда тест реально открыт.
 const MathInput = lazy(() => import('./MathInput.jsx'))
@@ -243,7 +243,7 @@ export default function TestStudy({
       </section>
 
       <div className="test-nav">
-        <GlassButton
+        <Btn
           size="sm"
           icon={<ChevronLeft size={17} aria-hidden="true" />}
           onClick={() => move(-1)}
@@ -251,24 +251,24 @@ export default function TestStudy({
           aria-label="Предыдущий вопрос"
         />
         {!submitted ? (
-          <GlassButton
-            material="tinted"
-            className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 flex-1"
+          <Btn
+            variant="primary"
+            className="flex-1"
             onClick={submit}
           >
             Проверить
-          </GlassButton>
+          </Btn>
         ) : (
-          <GlassButton
-            material="tinted"
-            className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 flex-1"
+          <Btn
+            variant="primary"
+            className="flex-1"
             icon={<RotateCcw size={15} aria-hidden="true" />}
             onClick={retry}
           >
             Ещё раз
-          </GlassButton>
+          </Btn>
         )}
-        <GlassButton
+        <Btn
           size="sm"
           icon={<ChevronRight size={17} aria-hidden="true" />}
           onClick={() => move(1)}
@@ -278,12 +278,12 @@ export default function TestStudy({
       </div>
 
       <div className="test-actions">
-        <GlassButton size="sm" icon={<Shuffle size={14} aria-hidden="true" />} onClick={shuffle} disabled={submitted}>
+        <Btn size="sm" icon={<Shuffle size={14} aria-hidden="true" />} onClick={shuffle} disabled={submitted}>
           Перемешать
-        </GlassButton>
-        <GlassButton size="sm" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={reset} disabled={submitted}>
+        </Btn>
+        <Btn size="sm" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={reset} disabled={submitted}>
           По порядку
-        </GlassButton>
+        </Btn>
       </div>
 
       <Link className="back-link" to={backTo}>

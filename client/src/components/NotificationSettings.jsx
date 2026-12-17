@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Bell, BellOff } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
 import { saveNotificationPrefs } from '../firebase/data'
 import { DEFAULT_NOTIF_PREFS } from '../firebase/groups'
 import { enablePush, disablePush, getStoredPushToken, storePushToken, pushSupported, pushConfigured } from '../firebase/messaging'
+import { Btn } from '@/components/ui/controls'
 
 const PREF_ROWS = [
   { id: 'homework', label: 'Новое домашнее задание' },
@@ -96,9 +96,9 @@ export default function NotificationSettings() {
           </span>
         </span>
         {getStoredPushToken() ? (
-          <GlassButton icon={<BellOff />} disabled={busy} onClick={onDisablePush}>Выключить</GlassButton>
+          <Btn icon={<BellOff />} disabled={busy} onClick={onDisablePush}>Выключить</Btn>
         ) : (
-          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Bell />} disabled={busy} onClick={onEnablePush}>Включить</GlassButton>
+          <Btn variant="primary"  icon={<Bell />} disabled={busy} onClick={onEnablePush}>Включить</Btn>
         )}
       </div>
 

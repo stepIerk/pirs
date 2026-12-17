@@ -1,0 +1,223 @@
+/* Свои лёгкие контролы вместо Liquid Glass: pill-форма и аккуратная рамка
+   по образцу .mat-btn из materials.css (тулбар материала), но без WebGL-
+   стекла — только полупрозрачная подложка и CSS-blur. При нажатии кнопка
+   чуть увеличивается (раньше у стекла был обратный эффект — набухание
+   под пальцем; у mat-btn/fing-btn наоборот scale(.9x), их :active здесь
+   приведён к тому же знаку в materials.css). */
+
+/* ---------- Кнопки ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  color: var(--text);
+  font: inherit;
+  font-weight: 620;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color .15s ease, transform .15s cubic-bezier(.2, .8, .2, 1), opacity .15s ease;
+}
+.btn:hover { background: color-mix(in srgb, var(--surface-strong) 90%, transparent); }
+.btn:active:not(:disabled) { transform: scale(1.05); }
+.btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn[aria-pressed='true'] { background: var(--text); color: var(--surface-strong); }
+
+.btn svg { flex: none; }
+.btn-sm { height: 32px; padding: 0 16px; font-size: 13px; gap: 6px; }
+.btn-sm svg { width: 14px; height: 14px; }
+.btn-md { height: 40px; padding: 0 20px; font-size: 14px; }
+.btn-md svg { width: 16px; height: 16px; }
+.btn-lg { height: 48px; padding: 0 24px; font-size: 15px; }
+.btn-lg svg { width: 18px; height: 18px; }
+.btn-xl { height: 64px; padding: 0 32px; font-size: 18px; gap: 10px; }
+.btn-xl svg { width: 20px; height: 20px; }
+
+.btn-icon { padding: 0; flex: none; }
+.btn-sm.btn-icon { width: 32px; }
+.btn-md.btn-icon { width: 40px; }
+.btn-lg.btn-icon { width: 48px; }
+.btn-xl.btn-icon { width: 64px; }
+
+/* variant=primary: раньше tinted + bg-neutral-900 */
+.btn-primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.btn-primary:hover { background: var(--accent); opacity: .88; }
+.btn-primary[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+
+/* variant=danger: раньше tinted + bg-red-600 */
+.btn-danger {
+  background: var(--red);
+  border-color: transparent;
+  color: #ffffff;
+}
+.btn-danger:hover { background: var(--red); filter: brightness(1.07); }
+.btn-danger[aria-pressed='true'] { background: var(--red); color: #ffffff; }
+
+/* variant=sick: янтарная кнопка «болеет» в посещаемости (бывш. bg-amber-500) */
+.btn-sick {
+  background: var(--amber);
+  border-color: transparent;
+  color: #ffffff;
+}
+.btn-sick:hover { background: var(--amber); filter: brightness(1.07); }
+.btn-sick[aria-pressed='true'] { background: var(--amber); color: #ffffff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+  .btn:active:not(:disabled) { transform: none; }
+}
+
+/* ---------- Текстовые поля ---------- */
+
+.pill-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  color: var(--text);
+  transition: border-color .15s ease, background-color .15s ease, opacity .15s ease;
+}
+.pill-input:focus-within { border-color: var(--text); }
+.pill-input:has(input:disabled) { opacity: .4; }
+.pill-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: inherit;
+  font-size: 16px; /* ≥16px: iOS не зумитит поле при фокусе */
+  color: var(--text);
+}
+.pill-input input::placeholder { color: var(--muted); }
+.pill-input-start { display: inline-flex; flex: none; align-items: center; color: var(--muted); }
+.pill-input-start svg { width: 16px; height: 16px; }
+.pill-input-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .15s cubic-bezier(.2, .8, .2, 1), color .15s ease, background-color .15s ease;
+}
+.pill-input-clear:hover { color: var(--text); }
+.pill-input-clear:active { transform: scale(1.08); }
+.pill-input-clear:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.pill-input-clear svg { width: 14px; height: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .pill-input, .pill-input-clear { transition: none; }
+  .pill-input-clear:active { transform: none; }
+}
+
+/* ---------- Селекты ---------- */
+
+.pill-select-wrap { display: flex; flex-direction: column; gap: 6px; }
+.pill-select-label { font-size: 14px; font-weight: 500; color: var(--text); }
+.pill-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  color: var(--text);
+  transition: border-color .15s ease, opacity .15s ease;
+}
+.pill-select:focus-within { border-color: var(--text); }
+.pill-select:has(select:disabled) { opacity: .4; }
+.pill-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 100%;
+  padding: 0 44px 0 20px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+}
+.pill-select select:disabled { cursor: not-allowed; }
+.pill-select-chevron {
+  position: absolute;
+  right: 16px;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  pointer-events: none;
+  opacity: .6;
+}
+
+/* ---------- Выдвижной поиск (комбобокс) ---------- */
+
+.pill-search { position: relative; width: 100%; }
+.pill-search-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--surface-strong) 88%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--shadow);
+}
+.pill-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pill-search-row.is-highlighted { background: var(--accent-soft); }
+.pill-search-row-label { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill-search-row-desc { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill-search-empty { padding: 16px 12px; text-align: center; font-size: 14px; color: var(--muted); }

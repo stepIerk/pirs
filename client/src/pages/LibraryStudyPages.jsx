@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, EyeOff, Flame, RotateCcw, Ticket, Trash2, Zap } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
 import LoadingScreen from '../components/LoadingScreen.jsx'
 import CardsStudy, { computeStreak } from '../components/library/CardsStudy.jsx'
 import TestStudy from '../components/library/TestStudy.jsx'
@@ -19,6 +17,7 @@ import {
   fetchOpenReports, closeReport, notifyAuthorModeration,
 } from '../firebase/data'
 import { deletePublicFile, resolveMaterialFileUrl } from '../firebase/yandexStorage'
+import { Btn, PillInput } from '@/components/ui/controls'
 
 const textCache = new Map()
 
@@ -37,7 +36,7 @@ function BackBar({ to, label }) {
   const navigate = useNavigate()
   return (
     <div className="subject-page-head">
-      <GlassButton icon={<ArrowLeft />} onClick={() => navigate(to)}>{label}</GlassButton>
+      <Btn icon={<ArrowLeft />} onClick={() => navigate(to)}>{label}</Btn>
     </div>
   )
 }
@@ -449,20 +448,20 @@ export function LibraryTrainingPage() {
               <label className="cards-exam-label" htmlFor="training-count">
                 Вопросов
                 <span style={{ width: 88 }}>
-                  <GlassInput
+                  <PillInput
                     id="training-count"
                     type="number"
                     min={1}
                     max={entries.length}
                     value={countInput}
-                    onValueChange={setCountInput}
-                    optics={{ shadow: 0.65, shadowSoftness: 2 }}
+                    onChange={setCountInput}
+                    
                   />
                 </span>
               </label>
-              <GlassButton size="sm" icon={<Ticket size={14} aria-hidden="true" />} onClick={generateNew}>
+              <Btn size="sm" icon={<Ticket size={14} aria-hidden="true" />} onClick={generateNew}>
                 Новый вариант
-              </GlassButton>
+              </Btn>
             </div>
             <p className="cards-mode-note">
               Случайная подборка по всей библиотеке; забытые карточки попадают в неё в первую очередь.
@@ -480,17 +479,17 @@ export function LibraryTrainingPage() {
               Оценено: {sessionCounts.marked} · Выучил: {sessionCounts.learned} · Забыл: {sessionCounts.forgot}
             </p>
             <div className="daily-done-actions">
-              <GlassButton
-                material="tinted"
-                className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+              <Btn
+                variant="primary"
+                
                 icon={<Ticket size={15} aria-hidden="true" />}
                 onClick={generateNew}
               >
                 Новый вариант
-              </GlassButton>
-              <GlassButton icon={<RotateCcw size={14} aria-hidden="true" />} onClick={restartSame}>
+              </Btn>
+              <Btn icon={<RotateCcw size={14} aria-hidden="true" />} onClick={restartSame}>
                 Перепройти эти же
-              </GlassButton>
+              </Btn>
               <Link className="back-link" to="/library">В библиотеку</Link>
             </div>
           </section>
@@ -646,30 +645,30 @@ export function LibraryModerationPage() {
                   </span>
                 </div>
                 <div className="moderation-actions">
-                  <GlassButton
+                  <Btn
                     size="sm"
                     disabled={busyReport === r.id}
                     onClick={() => navigate(`/library/${r.materialId}`)}
                   >
                     Открыть материал
-                  </GlassButton>
-                  <GlassButton
+                  </Btn>
+                  <Btn
                     size="sm"
-                    material="tinted"
-                    className="bg-red-600 text-white"
+                    variant="danger"
+                    
                     icon={<Trash2 size={14} aria-hidden="true" />}
                     disabled={busyReport === r.id}
                     onClick={() => actOnReport(r, 'delete')}
                   >
                     Удалить материал
-                  </GlassButton>
-                  <GlassButton
+                  </Btn>
+                  <Btn
                     size="sm"
                     disabled={busyReport === r.id}
                     onClick={() => actOnReport(r, 'close')}
                   >
                     Закрыть жалобу
-                  </GlassButton>
+                  </Btn>
                 </div>
               </div>
             ))}
@@ -695,41 +694,41 @@ export function LibraryModerationPage() {
                 </span>
               </button>
               <div className="moderation-actions">
-                <GlassButton
+                <Btn
                   size="sm"
-                  material="tinted"
-                  className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                  variant="primary"
+                  
                   icon={<Check size={14} aria-hidden="true" />}
                   disabled={busyId === m.id}
                   onClick={() => act(m, 'publish')}
                 >
                   Опубликовать
-                </GlassButton>
-                <GlassButton
+                </Btn>
+                <Btn
                   size="sm"
                   icon={<EyeOff size={14} aria-hidden="true" />}
                   disabled={busyId === m.id}
                   onClick={() => act(m, 'hide')}
                 >
                   Скрыть
-                </GlassButton>
-                <GlassButton
+                </Btn>
+                <Btn
                   size="sm"
-                  material="tinted"
-                  className="bg-red-600 text-white"
+                  variant="danger"
+                  
                   icon={<Trash2 size={14} aria-hidden="true" />}
                   disabled={busyId === m.id}
                   onClick={() => act(m, 'delete')}
                 >
                   Удалить
-                </GlassButton>
+                </Btn>
               </div>
             </div>
           ))}
         </div>
       )}
       <div className="library-actions">
-        <GlassButton icon={<Zap size={15} aria-hidden="true" />} onClick={load}>Обновить очередь</GlassButton>
+        <Btn icon={<Zap size={15} aria-hidden="true" />} onClick={load}>Обновить очередь</Btn>
       </div>
     </div>
   )

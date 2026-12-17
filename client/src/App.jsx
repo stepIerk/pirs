@@ -1,7 +1,6 @@
 import { HashRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { GlassButton } from '@/components/liquid-glass'
 import { ConfirmHost } from './components/ConfirmDialog.jsx'
 import HomePage from './pages/HomePage.jsx'
 import TabBar from './components/TabBar.jsx'
@@ -15,6 +14,7 @@ import { facultyByNameOrShort } from './utils/faculties'
 import { markGroupDead, clearGroupDead, clearLastGroupId } from './utils/deadGroups'
 import { LEGACY_GROUP_SLUG } from './firebase/groups'
 import { RootGate, LoginPage, RegisterPage, JoinPage, CreateGroupPage } from './pages/AuthPages.jsx'
+import { Btn } from '@/components/ui/controls'
 
 const HomeworkPage = lazy(() => import('./pages/HomeworkPage.jsx'))
 const MaterialsPage = lazy(() => import('./pages/MaterialsPage.jsx'))
@@ -136,8 +136,8 @@ function GroupGuard({ children }) {
             Чтобы вступить, откройте ссылку-приглашение от администратора группы целиком.
           </p>
           <div className="landing-actions">
-            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" onClick={() => navigate('/')}>К моим группам</GlassButton>
-            <GlassButton onClick={() => navigate('/create-group')}>Создать свою группу</GlassButton>
+            <Btn variant="primary"  onClick={() => navigate('/')}>К моим группам</Btn>
+            <Btn onClick={() => navigate('/create-group')}>Создать свою группу</Btn>
           </div>
           <p className="muted" style={{ marginTop: 10 }}>Адрес группы: /g/{groupId}</p>
         </section>

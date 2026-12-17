@@ -4,9 +4,7 @@ import { ArrowLeft, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, Chevro
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
-import { GlassSelect } from '@/components/liquid-glass/glass-select'
+import { GlassTabs } from '@/components/liquid-glass'
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import {
   fetchPublicMaterial, addPublicMaterial, addLessonLink, bumpPublicDownloads,
@@ -23,6 +21,7 @@ import { parseCards } from '../components/library/cards.js'
 import { parseTests } from '../components/library/tests.js'
 import { TYPE_LABELS, typeLabel } from '../components/library/typeLabels.js'
 import subjectsData from '../data/subjects.json'
+import { Btn, PillInput, PillSelect } from '@/components/ui/controls'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
 
@@ -76,12 +75,12 @@ function PdfViewer({ url }) {
   return (
     <div ref={boxRef}>
       <div className="library-actions" style={{ marginBottom: 10 }}>
-        <GlassButton size="sm" icon={<ChevronLeft />} disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+        <Btn size="sm" icon={<ChevronLeft />} disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
           Назад
-        </GlassButton>
-        <GlassButton size="sm" disabled={page >= numPages} onClick={() => setPage((p) => Math.min(numPages, p + 1))}>
+        </Btn>
+        <Btn size="sm" disabled={page >= numPages} onClick={() => setPage((p) => Math.min(numPages, p + 1))}>
           Вперёд <ChevronRight size={16} aria-hidden="true" />
-        </GlassButton>
+        </Btn>
         {numPages > 0 && <span className="muted">Страница {page} из {numPages}</span>}
       </div>
       <Document
@@ -398,7 +397,7 @@ export function LibraryMaterialPage() {
       <div className="wrap page-materials">
         <p className="mat-empty-page">Материал не найден или ещё не опубликован.</p>
         <div className="library-actions" style={{ justifyContent: 'center' }}>
-        <GlassButton icon={<ArrowLeft />} onClick={goBack}>К материалам</GlassButton>
+        <Btn icon={<ArrowLeft />} onClick={goBack}>К материалам</Btn>
         </div>
       </div>
     )
@@ -607,37 +606,37 @@ export function LibraryMaterialPage() {
 
       <div className="library-actions">
         {material.kind === 'link' && fileUrl && (
-          <GlassButton
-            material="tinted"
-            className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+          <Btn
+            variant="primary"
+            
             icon={<Link2 />}
             onClick={() => window.open(fileUrl, '_blank', 'noopener')}
           >
             Открыть ссылку
-          </GlassButton>
+          </Btn>
         )}
         {hasCards && (
-          <GlassButton
-            material="tinted"
-            className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+          <Btn
+            variant="primary"
+            
             icon={<FlipHorizontal size={15} aria-hidden="true" />}
             onClick={() => navigate(`/library/${material.id}/cards`)}
           >
             Проверить знания{material.cardsCount ? ` · ${material.cardsCount}` : ''}
-          </GlassButton>
+          </Btn>
         )}
         {hasTest && (
-          <GlassButton
+          <Btn
             icon={<FileCheck size={15} aria-hidden="true" />}
             onClick={() => navigate(`/library/${material.id}/test`)}
           >
             Пройти тест{material.testCount ? ` · ${material.testCount}` : ''}
-          </GlassButton>
+          </Btn>
         )}
         {material.kind === 'md' && reading && reading.pct < 100 && (
-          <GlassButton icon={<BookOpenText size={15} aria-hidden="true" />} onClick={continueReading}>
+          <Btn icon={<BookOpenText size={15} aria-hidden="true" />} onClick={continueReading}>
             Продолжить чтение · {reading.pct}%
-          </GlassButton>
+          </Btn>
         )}
       </div>
 
@@ -649,9 +648,9 @@ export function LibraryMaterialPage() {
 
       {user && material.authorId !== user.uid && (
         <div className="library-actions" style={{ marginTop: 8 }}>
-          <GlassButton icon={<Flag size={15} aria-hidden="true" />} onClick={() => setReportOpen((v) => !v)}>
+          <Btn icon={<Flag size={15} aria-hidden="true" />} onClick={() => setReportOpen((v) => !v)}>
             Пожаловаться
-          </GlassButton>
+          </Btn>
         </div>
       )}
 
@@ -669,15 +668,15 @@ export function LibraryMaterialPage() {
             maxLength={500}
           />
           <div className="library-actions">
-            <GlassButton
-              material="tinted"
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+            <Btn
+              variant="primary"
+              
               disabled={!reportReason.trim()}
               onClick={sendReport}
             >
               Отправить жалобу
-            </GlassButton>
-            <GlassButton onClick={() => setReportOpen(false)}>Отмена</GlassButton>
+            </Btn>
+            <Btn onClick={() => setReportOpen(false)}>Отмена</Btn>
           </div>
         </div>
       )}
@@ -742,11 +741,11 @@ export function LibraryMaterialPage() {
         <div className="library-add-box">
           <span className="muted" style={{ margin: 0 }}>Добавить в материалы группы</span>
           {memberships.length > 1 && (
-            <GlassSelect
+            <PillSelect
               label="Группа"
               className="w-full [&>label]:sr-only"
               value={groupId || null}
-              onValueChange={(v) => setPickedGroupId(v ?? '')}
+              onChange={(v) => setPickedGroupId(v ?? '')}
               placeholder="Выберите группу"
               options={memberships.map((m) => ({ value: m.groupId, label: m.groupId }))}
             />
@@ -754,7 +753,7 @@ export function LibraryMaterialPage() {
           {added ? (
             <p className="muted" style={{ margin: 0 }}>Добавлено — материал доступен в группе по этому предмету.</p>
           ) : (
-            <GlassButton disabled={!groupId} onClick={addToGroup}>В материалы группы</GlassButton>
+            <Btn disabled={!groupId} onClick={addToGroup}>В материалы группы</Btn>
           )}
         </div>
       )}
@@ -838,37 +837,37 @@ export function LibraryMaterialPage() {
                   : 'Сейчас материал доступен всему факультету после проверки и читается по прямым ссылкам.'}
               </p>
               {canShare && material.visibility === 'group' && (
-                <GlassButton
-                  material="tinted"
-                  className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                <Btn
+                  variant="primary"
+                  
                   icon={<Globe size={16} aria-hidden="true" />}
                   disabled={shareBusy}
                   onClick={doShareToFaculty}
                 >
                   Поделиться с факультетом
-                </GlassButton>
+                </Btn>
               )}
               {canShare && material.visibility !== 'group' && memberships?.length > 0 && (
                 <>
                   {memberships.length > 1 && (
-                    <GlassSelect
+                    <PillSelect
                       label="Группа"
                       className="w-full [&>label]:sr-only"
                       value={pickedShareGroup || null}
-                      onValueChange={(v) => setPickedShareGroup(v ?? '')}
+                      onChange={(v) => setPickedShareGroup(v ?? '')}
                       placeholder="Выберите группу"
                       options={memberships.map((m) => ({ value: m.groupId, label: m.groupId }))}
                     />
                   )}
-                  <GlassButton
-                    material="tinted"
-                    className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                  <Btn
+                    variant="primary"
+                    
                     icon={<Lock size={16} aria-hidden="true" />}
                     disabled={shareBusy || !(pickedShareGroup || memberships.length === 1)}
                     onClick={doShareToGroup}
                   >
                     Сделать только для группы
-                  </GlassButton>
+                  </Btn>
                 </>
               )}
               {!canShare && (
@@ -1026,32 +1025,32 @@ export function LibraryUploadPage() {
       </datalist>
 
       <form className="attach-form" onSubmit={submit} style={{ maxWidth: 560 }}>
-        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+        <PillInput  className="w-full"
           aria-label="Название материала"
           placeholder="Название (например: Коллоквиум 1)"
           value={title}
-          onValueChange={setTitle}
+          onChange={setTitle}
           required
         />
-        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+        <PillInput  className="w-full"
           aria-label="Предмет"
           placeholder="Предмет"
           list="subject-suggestions"
           value={subject}
-          onValueChange={setSubject}
+          onChange={setSubject}
           required
         />
-        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+        <PillInput  className="w-full"
           aria-label="Преподаватель"
           placeholder="Преподаватель (необязательно)"
           value={teacher}
-          onValueChange={setTeacher}
+          onChange={setTeacher}
         />
-        <GlassSelect
+        <PillSelect
           label="Тип материала"
           className="w-full [&>label]:sr-only"
           value={type}
-          onValueChange={(v) => { if (v) setType(v) }}
+          onChange={(v) => { if (v) setType(v) }}
           options={Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))}
         />
         <GlassTabs
@@ -1069,11 +1068,11 @@ export function LibraryUploadPage() {
           !memberships?.length ? (
             <p className="muted" style={{ margin: 0 }}>Сначала вступите в группу — материалы «только для группы» загружаются в группу.</p>
           ) : memberships.length > 1 ? (
-            <GlassSelect
+            <PillSelect
               label="Группа"
               className="w-full [&>label]:sr-only"
               value={effectiveShareGroupId || null}
-              onValueChange={(v) => setShareGroupId(v ?? '')}
+              onChange={(v) => setShareGroupId(v ?? '')}
               options={memberships.map((m) => ({ value: m.groupId, label: m.groupId }))}
               placeholder="Выберите группу"
             />
@@ -1081,19 +1080,19 @@ export function LibraryUploadPage() {
             <p className="muted" style={{ margin: 0 }}>Группа: {memberships[0].groupId}</p>
           )
         )}
-        <GlassSelect
+        <PillSelect
           label="Курс обучения"
           className="w-full [&>label]:sr-only"
           value={studyYear || null}
-          onValueChange={(v) => setStudyYear(v ?? '')}
+          onChange={(v) => setStudyYear(v ?? '')}
           options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n} курс` }))}
           placeholder="Курс (необязательно)"
         />
-        <GlassSelect
+        <PillSelect
           label="Семестр"
           className="w-full [&>label]:sr-only"
           value={semester || null}
-          onValueChange={(v) => setSemester(v ?? '')}
+          onChange={(v) => setSemester(v ?? '')}
           options={[
             { value: '1', label: '1 семестр' },
             { value: '2', label: '2 семестр' },
@@ -1123,21 +1122,21 @@ export function LibraryUploadPage() {
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         ) : (
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+          <PillInput  className="w-full"
             type="url"
             aria-label="Ссылка на материал"
             placeholder="https://ссылка на материал"
             value={url}
-            onValueChange={setUrl}
+            onChange={setUrl}
             required
           />
         )}
         {error && <span className="attach-error">{error}</span>}
         <div className="attach-form-actions">
-          <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
+          <Btn type="submit" disabled={busy} variant="primary" >
             {visibility === 'group' || isLegacyAdmin ? 'Опубликовать' : 'Отправить на проверку'}
-          </GlassButton>
-          <GlassButton onClick={() => navigate('/library')}>Отмена</GlassButton>
+          </Btn>
+          <Btn onClick={() => navigate('/library')}>Отмена</Btn>
         </div>
       </form>
     </div>

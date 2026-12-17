@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassTabs } from '@/components/liquid-glass'
 import { addNote, addSubjectFile, addPublicMaterial } from '../firebase/data'
 import { uploadNoteFile, uploadPublicFile, MAX_NOTE_SIZE } from '../firebase/yandexStorage'
 import { parseCards } from './library/cards.js'
 import { parseTests } from './library/tests.js'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
+import { Btn, PillInput } from '@/components/ui/controls'
 
 /**
  * Форма добавления материала (файл или ссылка).
@@ -136,19 +136,19 @@ function NotesAddForm({ subject, lessonKey = null, date = null, onDone, onCancel
   return (
     <form className="attach-form" onSubmit={submit}>
       {groupCaption && <p className="muted" style={{ margin: 0 }}>{groupCaption}</p>}
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="text"
         aria-label="Название материала"
         placeholder="Название (например: конспект лекции №1)"
         value={title}
-        onValueChange={setTitle}
+        onChange={setTitle}
       />
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="text"
         aria-label="Преподаватель"
         placeholder="Преподаватель (необязательно)"
         value={teacher}
-        onValueChange={setTeacher}
+        onChange={setTeacher}
       />
       <input
         type="file"
@@ -156,12 +156,12 @@ function NotesAddForm({ subject, lessonKey = null, date = null, onDone, onCancel
         aria-label="Файл материала"
         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
       />
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="url"
         aria-label="Ссылка на материал"
         placeholder="…или ссылка на материал"
         value={link}
-        onValueChange={setLink}
+        onChange={setLink}
       />
       <GlassTabs
         aria-label="Видимость материала"
@@ -178,12 +178,12 @@ function NotesAddForm({ subject, lessonKey = null, date = null, onDone, onCancel
       )}
       {error && <span className="attach-error">{error}</span>}
       <div className="attach-form-actions">
-        <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
+        <Btn type="submit" disabled={busy} variant="primary" >
           Добавить
-        </GlassButton>
-        <GlassButton onClick={onCancel}>
+        </Btn>
+        <Btn onClick={onCancel}>
           Отмена
-        </GlassButton>
+        </Btn>
       </div>
     </form>
   )

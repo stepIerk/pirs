@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, BookOpenText, FileText, Link2, Plus, X } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
 import {
   useSubjectLinks, useSubjectFiles, useNotes, useMaterialFolders,
   deleteSubjectFile, deleteNote, deleteMaterialFolder, fetchPublicForSubject, deleteLessonLink,
@@ -13,6 +12,7 @@ import { askConfirm } from '../components/ConfirmDialog.jsx'
 import NotesAddForm from '../components/NotesAddForm.jsx'
 import { LinkAddForm } from '../components/SubjectLinks.jsx'
 import { formatBytes } from './MaterialsPage.jsx'
+import { Btn } from '@/components/ui/controls'
 
 function formatDate(ts) {
   const d = ts?.toDate?.() ?? (ts ? new Date(ts) : null)
@@ -119,19 +119,19 @@ export default function SubjectMaterialsPage() {
   return (
     <div className="wrap page-materials">
       <div className="subject-page-head">
-        <GlassButton icon={<ArrowLeft />} onClick={() => navigate(`/g/${groupId}/materials`)}>
+        <Btn icon={<ArrowLeft />} onClick={() => navigate(`/g/${groupId}/materials`)}>
           К материалам
-        </GlassButton>
+        </Btn>
         {folderDoc && canDeleteFiles && (
-          <GlassButton
-            material="tinted"
-            className="bg-red-600 text-white"
+          <Btn
+            variant="danger"
+            
             size="sm"
             disabled={busy}
             onClick={removeFolder}
           >
             Удалить папку
-          </GlassButton>
+          </Btn>
         )}
       </div>
 
@@ -187,9 +187,9 @@ export default function SubjectMaterialsPage() {
                 </a>
                 )}
                 {canDeleteFiles && (
-                  <GlassButton
-                    material="tinted"
-                    className="bg-red-600 text-white w-8 !px-0"
+                  <Btn
+                    variant="danger"
+                    iconOnly
                     size="sm"
                     icon={<X />}
                     aria-label="Удалить файл"
@@ -208,9 +208,9 @@ export default function SubjectMaterialsPage() {
               onCancel={() => setFileFormOpen(false)}
             />
           ) : (
-            <GlassButton size="sm" icon={<Plus />} onClick={() => setFileFormOpen(true)}>
+            <Btn size="sm" icon={<Plus />} onClick={() => setFileFormOpen(true)}>
               Добавить файл
-            </GlassButton>
+            </Btn>
           )}
         </section>
       )}
@@ -231,9 +231,9 @@ export default function SubjectMaterialsPage() {
                 </span>
               </a>
               {isAdmin && (
-                <GlassButton
-                  material="tinted"
-                  className="bg-red-600 text-white w-8 !px-0"
+                <Btn
+                  variant="danger"
+                  iconOnly
                   size="sm"
                   icon={<X />}
                   aria-label="Удалить ссылку"
@@ -246,12 +246,12 @@ export default function SubjectMaterialsPage() {
         {linkFormOpen ? (
           <div className="subject-form">
             <LinkAddForm subject={subject} onDone={() => setLinkFormOpen(false)} />
-            <GlassButton size="sm" onClick={() => setLinkFormOpen(false)}>Отмена</GlassButton>
+            <Btn size="sm" onClick={() => setLinkFormOpen(false)}>Отмена</Btn>
           </div>
         ) : (
-          <GlassButton size="sm" icon={<Plus />} onClick={() => setLinkFormOpen(true)}>
+          <Btn size="sm" icon={<Plus />} onClick={() => setLinkFormOpen(true)}>
             Добавить ссылку
-          </GlassButton>
+          </Btn>
         )}
       </section>
 

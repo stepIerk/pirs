@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassTabs } from '@/components/liquid-glass'
 import NavTabs from '../components/NavTabs.jsx'
 import {
   Bell, BookOpenText, CalendarDays, ClipboardList, DoorOpen, FileText,
@@ -13,6 +13,7 @@ import {
   addDays, DAY_LABELS, formatRuDate, fromISODate, startOfWeek, toISODate,
   todayISO, WEEKDAY_TITLES, weekdayKeyOf, isToday,
 } from '../utils/dates'
+import { Btn } from '@/components/ui/controls'
 
 /* Подставное расписание недели: ключ — день недели.
    Поля повторяют настоящую модель урока: карточка ниже рендерится
@@ -313,7 +314,7 @@ export default function TestPage() {
         {/* Строка группы с переключателем темы */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '2px 2px 10px' }}>
           <span className="muted">Группа 118 · ВМК · бакалавриат, 1 курс</span>
-          <GlassButton
+          <Btn
             size="lg"
             icon={theme === 'dark' ? <Sun /> : <Moon />}
             onClick={toggleTheme}

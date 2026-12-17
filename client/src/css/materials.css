@@ -4,6 +4,12 @@
 
 .page-materials { display: flex; flex-direction: column; gap: 14px; }
 
+/* Страницы материалов начинаются выше общих .wrap (26px десктоп / 22px телефон):
+   первым элементом у них идут табы/тулбар вплотную к верху, лишний отступ
+   только уводил их вниз — особенно заметно на телефоне в PWA, где сверху
+   ещё safe-area. Один env здесь, дальше отступы у элементов не добавляем. */
+.wrap.page-materials { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+
 .mat-list { display: flex; flex-direction: column; gap: 8px; }
 
 .materials-extra { margin-top: 4px; }
@@ -471,6 +477,33 @@
 .lib-section-title { margin: 0; font-size: 17px; font-weight: 760; letter-spacing: -0.02em; }
 .lib-section-count { color: var(--muted); font-size: 13px; font-weight: 650; }
 
+/* Плашка факультета — подпись внизу вкладки: мягкая карточка, иконка в кружке.
+   Нейтральная подложка не спорит с контентом выше и читается как сноска. */
+.faculty-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 36px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface-soft);
+}
+.faculty-badge-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--type-bg);
+  color: var(--type-on);
+}
+.faculty-badge-icon svg { width: 19px; height: 19px; }
+.faculty-badge-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.faculty-badge-text strong { font-size: 14.5px; font-weight: 650; letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; }
+.faculty-badge-text span { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+
 /* Строка материала: контейнер + кнопка-открытие + звезда избранного */
 .library-row-inner {
   display: flex;
@@ -706,7 +739,14 @@
   position: sticky;
   top: 0;
   z-index: 60;
-  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  /* env считается один раз: .wrap.page-materials уже даёт safe-area сверху,
+     а padding здесь нужен на момент прилипания (тулбар уезжает под статус-бар).
+     Без поправки на старте страницы env складывался с паддингом обёртки —
+     на телефоне в PWA тулбар уезжал на ~126px вниз. Отрицательный margin
+     гасит один env только в исходной позиции; прилипший тулбар стоит на
+     padding-top от верха экрана, как раньше. */
+  margin-top: calc(-6px - env(safe-area-inset-top, 0px));
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
   margin-bottom: 6px;
 }
 .mat-toolbar {
@@ -751,7 +791,7 @@
   transition: background-color .15s ease, transform .12s ease;
 }
 .mat-btn:hover { background: color-mix(in srgb, var(--surface-strong) 90%, transparent); }
-.mat-btn:active { transform: scale(.96); }
+.mat-btn:active { transform: scale(1.05); }
 .mat-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .mat-btn-icon { width: 48px; padding: 0; flex: none; }
 .mat-btn[aria-pressed='true'] { background: var(--text); color: var(--surface-strong); }
@@ -786,7 +826,7 @@
   transition: background-color .15s ease, transform .12s ease;
 }
 .mat-group-item:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
-.mat-group-item:active { transform: scale(.95); }
+.mat-group-item:active { transform: scale(1.05); }
 .mat-group-item:disabled { opacity: .45; cursor: default; }
 .mat-group-item:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -868,7 +908,7 @@
   touch-action: manipulation;
 }
 .find-btn:disabled { opacity: .4; cursor: default; }
-.find-btn:active:not(:disabled) { transform: scale(.93); }
+.find-btn:active:not(:disabled) { transform: scale(1.05); }
 .find-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 /* Подсветка поиска по файлу — CSS Custom Highlight API (без мутаций DOM):
    белый фон, чёрный текст; текущий хит — плотнее и с подчёркиванием. */
@@ -1006,7 +1046,6 @@ html[data-theme='dark'] .subject-tile {
 
 /* ---------- Табы библиотеки, папки предметов, фильтры-чипсы ---------- */
 
-.lib-tabs-row { margin-top: 18px; }
 .lib-subjects-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));

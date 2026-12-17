@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
 import { GlassPopover, GlassPopoverContent, GlassPopoverTrigger } from '@/components/liquid-glass/glass-popover'
 import {
   addDays, fromISODate, startOfWeek, toISODate, todayISO,
   formatRuDate, formatMonthYear, weekdayKeyOf, DAY_LABELS, WEEK_KEYS,
 } from '../utils/dates'
+import { Btn } from '@/components/ui/controls'
 
 const WEEKEND = new Set(['sat', 'sun'])
 
@@ -36,17 +36,17 @@ function CalendarWindow({ selectedDate, onPick, onClose }) {
   return (
     <div className="calendar">
       <div className="calendar-head">
-        <GlassButton
+        <Btn
           size="lg"
-          className="w-12 !px-0"
+          iconOnly
           icon={<ChevronLeft />}
           onClick={() => shift(-1)}
           aria-label="Предыдущий месяц"
         />
         <div className="calendar-month" aria-live="polite">{formatMonthYear(viewMonth)}</div>
-        <GlassButton
+        <Btn
           size="lg"
-          className="w-12 !px-0"
+          iconOnly
           icon={<ChevronRight />}
           onClick={() => shift(1)}
           aria-label="Следующий месяц"
@@ -91,13 +91,13 @@ function CalendarWindow({ selectedDate, onPick, onClose }) {
       </div>
 
       <div className="calendar-foot">
-        <GlassButton
-          material="tinted"
-          className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 w-full"
+        <Btn
+          variant="primary"
+          className="w-full"
           onClick={() => pick(today)}
         >
           Сегодня
-        </GlassButton>
+        </Btn>
       </div>
     </div>
   )

@@ -1,3 +1,4 @@
+import { Btn, PillInput } from '@/components/ui/controls'
 /* eslint-disable react-refresh/only-export-components -- страница дополнительно экспортирует строки и хуки для MaterialsPage */
 /* Библиотека «Очевидно» внутри материалов группы: вкладки Факультет/Избранное
    (таб «Группа» — сама страница MaterialsPage), вход с /library (редирект),
@@ -7,8 +8,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-
 import {
   ArrowLeft, BookOpenText, FileText, GraduationCap, Heart, Link2, Search, Star,
 } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
+
 import {
   fetchFacultyMaterials, fetchFacultySubjectMaterials, fetchPublicMaterial,
   fetchFavorites, fetchFavoritesFull, setFavorite, fetchAllReadingProgress,
@@ -218,23 +218,15 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
 
   return (
     <div>
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+      <PillInput 
           start={<Search />}
           aria-label="Поиск по материалам факультета"
           placeholder="Поиск по материалам факультета…"
           value={facQuery}
-          onValueChange={setFacQuery}
+          onChange={setFacQuery}
           clearable
           className="w-full"
       />
-
-      <div className="faculty-badge">
-        <span className="faculty-badge-icon" aria-hidden="true"><GraduationCap size={20} /></span>
-        <span className="faculty-badge-text">
-          <strong>{universityName}</strong>
-          <span>{faculty}</span>
-        </span>
-      </div>
 
       {facResults ? (
         <section className="lib-section" aria-label="Результаты поиска">
@@ -329,6 +321,14 @@ export function FacultyTab({ universityName, faculty, favorites, favoritesFull, 
           )}
         </>
       )}
+
+      <div className="faculty-badge">
+        <span className="faculty-badge-icon" aria-hidden="true"><GraduationCap size={20} /></span>
+        <span className="faculty-badge-text">
+          <strong>{universityName}</strong>
+          <span>{faculty}</span>
+        </span>
+      </div>
     </div>
   )
 }
@@ -362,12 +362,12 @@ export function FavoritesTab({ loading, items, favorites, readingMap, onToggleFa
   return (
     <div>
       <div style={{ marginTop: 14 }}>
-        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+        <PillInput 
           start={<Search />}
           aria-label="Поиск по избранному"
           placeholder="Поиск по избранному…"
           value={favQuery}
-          onValueChange={setFavQuery}
+          onChange={setFavQuery}
           clearable
           className="w-full"
         />
@@ -490,7 +490,7 @@ export function LibrarySubjectPage() {
   return (
     <div className="wrap page-materials">
       <div className="subject-page-head">
-        <GlassButton icon={<ArrowLeft />} onClick={() => navigate('/library?tab=faculty')}>К факультету</GlassButton>
+        <Btn icon={<ArrowLeft />} onClick={() => navigate('/library?tab=faculty')}>К факультету</Btn>
       </div>
 
       <header className="library-detail-head" style={{ marginTop: 10 }}>
@@ -546,7 +546,7 @@ export function LibrarySubjectPage() {
 
           {!done && (
             <div className="lib-loadmore">
-              <GlassButton disabled={loadingMore || loading} onClick={() => loadPage(cursor)}>Показать ещё</GlassButton>
+              <Btn disabled={loadingMore || loading} onClick={() => loadPage(cursor)}>Показать ещё</Btn>
             </div>
           )}
         </>

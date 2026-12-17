@@ -1,9 +1,9 @@
+import { Btn, PillInput } from '@/components/ui/controls'
 /* eslint-disable react-refresh/only-export-components -- computeStreak нужен странице тренировки */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, Flame, RotateCcw, Shuffle, Ticket, Zap } from 'lucide-react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassTabs } from '@/components/liquid-glass'
 import { buildTicket, groupCardsByTopic, shuffledOrder } from './cards.js'
 import FlashcardDeck from './FlashcardDeck.jsx'
 import { useAuth } from '../../context/AuthContext'
@@ -552,16 +552,15 @@ export default function CardsStudy({
               {topicGroups.map((group, index) => {
                 const active = selectedTopic === group.name
                 return (
-                  <GlassButton
+                  <Btn
                     key={group.name}
                     size="sm"
-                    material={active ? 'tinted' : undefined}
-                    className={active ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900' : undefined}
+                    variant={active ? 'primary' : undefined}
                     onClick={() => selectTopic(group.name)}
                     title={`${group.name} — ${group.indices.length} ${cardsWord(group.indices.length)}`}
                   >
                     {topicLabel(group.name, index)} ({group.indices.length})
-                  </GlassButton>
+                  </Btn>
                 )
               })}
             </div>
@@ -573,20 +572,20 @@ export default function CardsStudy({
                 <label className="cards-exam-label" htmlFor="cards-daily-count">
                   Вопросов
                   <span style={{ width: 88 }}>
-                    <GlassInput
+                    <PillInput
                       id="cards-daily-count"
                       type="number"
                       min={1}
                       max={total}
                       value={dailyCount}
-                      onValueChange={setDailyCount}
-                      optics={{ shadow: 0.65, shadowSoftness: 2 }}
+                      onChange={setDailyCount}
+                      
                     />
                   </span>
                 </label>
-                <GlassButton size="sm" icon={<Zap size={14} aria-hidden="true" />} onClick={rebuildDaily}>
+                <Btn size="sm" icon={<Zap size={14} aria-hidden="true" />} onClick={rebuildDaily}>
                   Новая подборка
-                </GlassButton>
+                </Btn>
               </div>
               <p className="cards-mode-note">
                 Ежедневная тренировка по этому материалу: сначала забытые, затем новые карточки.
@@ -606,20 +605,20 @@ export default function CardsStudy({
               <label className="cards-exam-label" htmlFor="cards-exam-count">
                 Вопросов
                 <span style={{ width: 88 }}>
-                  <GlassInput
+                  <PillInput
                     id="cards-exam-count"
                     type="number"
                     min={1}
                     max={total}
                     value={examCount}
-                    onValueChange={setExamCount}
-                    optics={{ shadow: 0.65, shadowSoftness: 2 }}
+                    onChange={setExamCount}
+                    
                   />
                 </span>
               </label>
-              <GlassButton size="sm" icon={<Ticket size={14} aria-hidden="true" />} onClick={generateTicket}>
+              <Btn size="sm" icon={<Ticket size={14} aria-hidden="true" />} onClick={generateTicket}>
                 {ticket ? 'Новый билет' : 'Сформировать билет'}
-              </GlassButton>
+              </Btn>
             </div>
           )}
         </div>
@@ -650,13 +649,13 @@ export default function CardsStudy({
             markDisabled={!progressLoaded}
             metaActions={(
               <>
-                <GlassButton size="sm" icon={<Shuffle size={14} aria-hidden="true" />} onClick={shuffle}>
+                <Btn size="sm" icon={<Shuffle size={14} aria-hidden="true" />} onClick={shuffle}>
                   Перемешать
-                </GlassButton>
+                </Btn>
                 {shuffled && (
-                  <GlassButton size="sm" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={reset}>
+                  <Btn size="sm" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={reset}>
                     Сброс
-                  </GlassButton>
+                  </Btn>
                 )}
               </>
             )}
@@ -672,7 +671,7 @@ export default function CardsStudy({
               : 'Загрузка прогресса…'}
           </p>
           {progressLoaded && (
-            <GlassButton onClick={() => selectMode('all')}>Весь материал</GlassButton>
+            <Btn onClick={() => selectMode('all')}>Весь материал</Btn>
           )}
         </div>
       ) : mode === 'exam' && !ticket ? (

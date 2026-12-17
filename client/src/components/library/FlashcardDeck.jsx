@@ -1,7 +1,7 @@
 import { Check, ChevronLeft, ChevronRight, FlipHorizontal, X } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
 import { CARD_STATUS_FORGOT, CARD_STATUS_LEARNED } from '../../firebase/data'
 import Markdown from './Markdown.jsx'
+import { Btn } from '@/components/ui/controls'
 
 function StatusBadge({ status }) {
   if (!status) return null
@@ -102,7 +102,7 @@ export default function FlashcardDeck({
       </div>
 
       <div className="cards-controls">
-        <GlassButton
+        <Btn
           size="sm"
           icon={<ChevronLeft size={17} aria-hidden="true" />}
           onClick={() => onMove(-1)}
@@ -131,7 +131,7 @@ export default function FlashcardDeck({
           <Check size={16} aria-hidden="true" />
           Выучил
         </button>
-        <GlassButton
+        <Btn
           size="sm"
           icon={<ChevronRight size={17} aria-hidden="true" />}
           onClick={() => onMove(1)}

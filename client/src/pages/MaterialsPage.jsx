@@ -1,10 +1,10 @@
+import { Btn, PillInput } from '@/components/ui/controls'
 /* eslint-disable react-refresh/only-export-components -- formatBytes нужен странице предмета */
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Globe, Map as MapIcon, Plus, Search } from 'lucide-react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassTabs } from '@/components/liquid-glass'
 import {
   useSubjectLinks, useScheduleData, useNotes, useMaterialFolders, addMaterialFolder,
   GROUP_STORAGE_LIMIT_BYTES, fetchGroupPublicMaterials, fetchPublicMaterials,
@@ -212,12 +212,12 @@ export default function MaterialsPage() {
 
       {activeTab === 'group' && (
         <>
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+          <PillInput 
             start={<Search />}
             aria-label="Поиск по материалам группы"
             placeholder="Поиск по предметам и ссылкам…"
             value={query}
-            onValueChange={setQuery}
+            onChange={setQuery}
             clearable
             className="w-full"
           />
@@ -282,24 +282,24 @@ export default function MaterialsPage() {
 
               {folderOpen ? (
                 <div className="subject-folder-form">
-                  <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+                  <PillInput  className="w-full"
                     aria-label="Название папки предмета"
                     placeholder="Название предмета…"
                     list="subject-suggestions"
                     value={folderName}
-                    onValueChange={setFolderName}
+                    onChange={setFolderName}
                     autoFocus
                   />
                   <div className="attach-form-actions">
-                    <GlassButton
-                      material="tinted"
-                      className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                    <Btn
+                      variant="primary"
+                      
                       disabled={folderBusy || !folderName.trim()}
                       onClick={createFolder}
                     >
                       Создать
-                    </GlassButton>
-                    <GlassButton onClick={() => setFolderOpen(false)}>Отмена</GlassButton>
+                    </Btn>
+                    <Btn onClick={() => setFolderOpen(false)}>Отмена</Btn>
                   </div>
                 </div>
               ) : (

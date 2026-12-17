@@ -19,14 +19,13 @@ import DayEditor from '../components/DayEditor.jsx'
 import AttendanceTab from '../components/AttendanceTab.jsx'
 import AdminTabBar from '../components/AdminTabBar.jsx'
 import { dayMeta } from '../utils/scheduleModel'
-import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass'
+import { GlassCard, GlassTabs } from '@/components/liquid-glass'
 import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel'
-import { GlassSelect } from '@/components/liquid-glass/glass-select'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { askConfirm } from '../components/ConfirmDialog.jsx'
 import { facultiesForUniversity, facultyByNameOrShort } from '../utils/faculties'
 import { useForceRepaint } from '../utils/useForceRepaint'
 import { WEEK_KEYS, DAY_LABELS, WEEKDAY_TITLES, todayISO, formatRuDate, weekdayKeyOf } from '../utils/dates'
+import { Btn, PillInput, PillSelect } from '@/components/ui/controls'
 
 /* --------------------------- Нет прав --------------------------- */
 
@@ -43,8 +42,8 @@ function NotAdmin({ user, isLeader, role }) {
             (кнопка <code>×</code>). Расписание и посещаемость меняются только администратором.
           </p>
           <div className="day-editor-actions">
-            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" onClick={() => navigate(`/g/${groupId}`)}>К расписанию</GlassButton>
-            <GlassButton onClick={() => signOut()}>Выйти</GlassButton>
+            <Btn variant="primary"  onClick={() => navigate(`/g/${groupId}`)}>К расписанию</Btn>
+            <Btn onClick={() => signOut()}>Выйти</Btn>
           </div>
         </>
       ) : (
@@ -55,8 +54,8 @@ function NotAdmin({ user, isLeader, role }) {
             Панель управления доступна только администратору этой группы.
           </p>
           <div className="day-editor-actions">
-            <GlassButton onClick={() => signOut()}>Выйти</GlassButton>
-            <GlassButton onClick={() => navigate(`/g/${groupId}`)}>К расписанию</GlassButton>
+            <Btn onClick={() => signOut()}>Выйти</Btn>
+            <Btn onClick={() => navigate(`/g/${groupId}`)}>К расписанию</Btn>
           </div>
         </>
       )}
@@ -123,22 +122,22 @@ function GroupTab() {
           <>
             <div className="link-box">{link}</div>
             <div className="day-editor-actions">
-              <GlassButton disabled={busy} onClick={() => navigator.clipboard?.writeText(link).catch(() => {})}>
+              <Btn disabled={busy} onClick={() => navigator.clipboard?.writeText(link).catch(() => {})}>
                 Скопировать
-              </GlassButton>
-              <GlassButton disabled={busy} onClick={async () => { if (!(await askConfirm('Перевыпустить ссылку? Старая перестанет работать.', 'Перевыпустить'))) return; run(async () => { await rotateInvite(groupId); setInvite(await fetchInvite(groupId)) }, 'Ссылка перевыпущена') }}>
+              </Btn>
+              <Btn disabled={busy} onClick={async () => { if (!(await askConfirm('Перевыпустить ссылку? Старая перестанет работать.', 'Перевыпустить'))) return; run(async () => { await rotateInvite(groupId); setInvite(await fetchInvite(groupId)) }, 'Ссылка перевыпущена') }}>
                 Перевыпустить
-              </GlassButton>
-              <GlassButton material="tinted" className="bg-red-600 text-white" disabled={busy} onClick={async () => { if (!(await askConfirm('Отозвать ссылку-приглашение?', 'Отозвать'))) return; run(async () => { await revokeInvite(groupId); setInvite(await fetchInvite(groupId)) }, 'Ссылка отозвана') }}>
+              </Btn>
+              <Btn variant="danger"  disabled={busy} onClick={async () => { if (!(await askConfirm('Отозвать ссылку-приглашение?', 'Отозвать'))) return; run(async () => { await revokeInvite(groupId); setInvite(await fetchInvite(groupId)) }, 'Ссылка отозвана') }}>
                 Отозвать
-              </GlassButton>
+              </Btn>
             </div>
           </>
         ) : (
           <div className="day-editor-actions">
-            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={busy} onClick={() => run(async () => { await rotateInvite(groupId); setInvite(await fetchInvite(groupId)) }, 'Ссылка создана')}>
+            <Btn variant="primary"  disabled={busy} onClick={() => run(async () => { await rotateInvite(groupId); setInvite(await fetchInvite(groupId)) }, 'Ссылка создана')}>
               Создать ссылку-приглашение
-            </GlassButton>
+            </Btn>
           </div>
         )}
       </div>
@@ -154,11 +153,11 @@ function GroupTab() {
                   <span className="muted" style={{ display: 'block', fontSize: 13 }}>{m.email}</span>
                 </span>
                 <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <GlassSelect
+                  <PillSelect
                     label={`Роль: ${m.displayName ?? m.email}`}
                     className="w-44 [&>label]:sr-only"
                     value={m.role ?? 'student'} disabled={busy}
-                    onValueChange={(role) => { if (role) changeRole(m, role) }}
+                    onChange={(role) => { if (role) changeRole(m, role) }}
                     options={[
                       { value: 'student', label: 'Студент' },
                       { value: 'leader', label: 'Староста' },
@@ -166,7 +165,7 @@ function GroupTab() {
                     ]}
                   />
                   {m.uid !== user?.uid && (
-                    <GlassButton material="tinted" className="bg-red-600 text-white" size="sm" disabled={busy} onClick={() => remove(m)}>Убрать</GlassButton>
+                    <Btn variant="danger"  size="sm" disabled={busy} onClick={() => remove(m)}>Убрать</Btn>
                   )}
                 </span>
               </div>
@@ -185,19 +184,19 @@ function GroupTab() {
           </GlassCard>
         </label>
         <div className="day-editor-actions">
-          <GlassButton
-            material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={busy || !rosterText.trim()}
+          <Btn
+            variant="primary"  disabled={busy || !rosterText.trim()}
             onClick={() => run(async () => { await addRosterNames(groupId, rosterText.split('\n')); setRosterText('') }, 'Список обновлён')}
           >
             Добавить
-          </GlassButton>
+          </Btn>
         </div>
         {roster.length > 0 && (
           <div className="groups-list" style={{ marginTop: 10 }}>
             {roster.map((r) => (
               <div key={r.id} className="prefs-row">
                 <span>{r.fullName}</span>
-                <GlassButton size="sm" disabled={busy} onClick={() => run(() => removeRosterEntry(groupId, r.id))}>Удалить</GlassButton>
+                <Btn size="sm" disabled={busy} onClick={() => run(() => removeRosterEntry(groupId, r.id))}>Удалить</Btn>
               </div>
             ))}
           </div>
@@ -212,15 +211,15 @@ function GroupTab() {
             <b> Ничего не удаляется и не перемещается:</b> старые документы и файлы Yandex остаются на месте,
             ссылки на файлы сохраняются как есть. Повторный запуск безопасен (те же документы).
           </p>
-          <GlassButton
-            material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={busy}
+          <Btn
+            variant="primary"  disabled={busy}
             onClick={async () => { if (!(await askConfirm('Скопировать данные старой группы 118 в эту группу? Старые данные не будут изменены.', 'Скопировать'))) return; run(async () => {
               const report = await importLegacy118(groupId)
               setMessage(`Импорт завершён: ${JSON.stringify(report)}`)
             }) }}
           >
             Скопировать данные старой группы
-          </GlassButton>
+          </Btn>
           {group?.legacy && <p className="muted">Группа является наследницей старой группы 118.</p>}
         </div>
       )}
@@ -233,9 +232,9 @@ function GroupTab() {
           потеряют доступ, ссылка-приглашение перестанет работать, адрес группы
           освободится. Восстановить группу будет нельзя.
         </p>
-        <GlassButton
-          material="tinted"
-          className="bg-red-600 text-white"
+        <Btn
+          variant="danger"
+          
           icon={<Trash2 />}
           disabled={busy}
           onClick={async () => {
@@ -252,7 +251,7 @@ function GroupTab() {
           }}
         >
           Удалить группу
-        </GlassButton>
+        </Btn>
       </div>
 
       {message && <p className="muted">{message}</p>}
@@ -276,23 +275,23 @@ function MetaForm({ template, group, saving, onSave }) {
     <div className="admin-form meta-form">
       <label className="field">
         <span>Группа</span>
-        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Группа" value={meta.groupName} onValueChange={(v) => setMeta({ ...meta, groupName: v })} />
+        <PillInput  className="w-full" aria-label="Группа" value={meta.groupName} onChange={(v) => setMeta({ ...meta, groupName: v })} />
       </label>
       <label className="field field-wide">
         <span>Заголовок</span>
-        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Заголовок" value={meta.title} onValueChange={(v) => setMeta({ ...meta, title: v })} />
+        <PillInput  className="w-full" aria-label="Заголовок" value={meta.title} onChange={(v) => setMeta({ ...meta, title: v })} />
       </label>
       <label className="field field-wide">
         <span>Курс / подзаголовок</span>
-        <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Курс" value={meta.courseLabel} onValueChange={(v) => setMeta({ ...meta, courseLabel: v })} />
+        <PillInput  className="w-full" aria-label="Курс" value={meta.courseLabel} onChange={(v) => setMeta({ ...meta, courseLabel: v })} />
       </label>
       {facultiesForUniversity(group?.universityId).length ? (
         <div className="field">
-          <GlassSelect
+          <PillSelect
             label="Факультет"
             className="w-full"
             value={facultyByNameOrShort(group.universityId, meta.faculty)?.id ?? meta.faculty}
-            onValueChange={(value) => {
+            onChange={(value) => {
               const v = value ?? ''
               const f = facultiesForUniversity(group.universityId).find((x) => x.id === v)
               setMeta({ ...meta, faculty: f ? f.name : v, facultyId: f?.id ?? null })
@@ -312,12 +311,12 @@ function MetaForm({ template, group, saving, onSave }) {
       ) : (
         <label className="field">
           <span>Факультет</span>
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Факультет" value={meta.faculty} onValueChange={(v) => setMeta({ ...meta, faculty: v })} />
+          <PillInput  className="w-full" aria-label="Факультет" value={meta.faculty} onChange={(v) => setMeta({ ...meta, faculty: v })} />
         </label>
       )}
-      <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={saving} style={{ alignSelf: 'flex-start' }} onClick={() => onSave(meta)}>
+      <Btn variant="primary"  disabled={saving} style={{ alignSelf: 'flex-start' }} onClick={() => onSave(meta)}>
         Сохранить
-      </GlassButton>
+      </Btn>
     </div>
   )
 }
@@ -392,9 +391,9 @@ function TemplateTab() {
 
       <div className="admin-card">
         <h2>Сброс шаблона</h2>
-        <GlassButton disabled={saving} onClick={runImport}>
+        <Btn disabled={saving} onClick={runImport}>
           {groupId === LEGACY_GROUP_SLUG ? 'Восстановить шаблон из старой группы' : 'Сбросить к пустому шаблону'}
-        </GlassButton>
+        </Btn>
       </div>
     </div>
   )
@@ -458,12 +457,12 @@ function DateTab() {
       />
       <div className="day-editor-actions">
         {!emptyMode && (
-          <GlassButton onClick={() => setEmptyMode(true)}>Начать с пустого дня</GlassButton>
+          <Btn onClick={() => setEmptyMode(true)}>Начать с пустого дня</Btn>
         )}
         {override && (
-          <GlassButton material="tinted" className="bg-red-600 text-white" disabled={saving} onClick={remove}>
+          <Btn variant="danger"  disabled={saving} onClick={remove}>
             Убрать переопределение (вернуть шаблон)
-          </GlassButton>
+          </Btn>
         )}
       </div>
     </div>
@@ -483,7 +482,7 @@ function AdminPanel() {
       <div className="admin-topbar">
         <span className="muted" style={{ fontSize: 13.5 }}>{user.email}</span>
         <div className="admin-user">
-          <GlassButton onClick={() => navigate(`/g/${groupId}`)}>К расписанию</GlassButton>
+          <Btn onClick={() => navigate(`/g/${groupId}`)}>К расписанию</Btn>
         </div>
       </div>
       {tab === 'template' && <div className="admin-composite"><TemplateTab /></div>}

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
 import { useAuth } from '../context/AuthContext'
 import {
   ATTENDANCE_HISTORY_PAGE, EMPTY_ATTENDANCE_DAY,
@@ -11,6 +10,7 @@ import {
   formatRuDate, todayISO, weekdayKeyOf, WEEKDAY_TITLES, DAY_LABELS,
   toISODate, fromISODate, addDays, startOfWeek,
 } from '../utils/dates'
+import { Btn } from '@/components/ui/controls'
 
 
 /* Статусы: null = ещё не отмечен (никаких дефолтных «присутствует») */
@@ -32,7 +32,7 @@ const plural = (n, one, few, many) => {
 function WeekChips({ weekStart, selectedDate, markedDates, onPick }) {
   return (
     <div className="attendance-week">
-      <GlassButton
+      <Btn
         size="lg"
         icon={<ChevronLeft />}
         aria-label="Предыдущая неделя"
@@ -57,7 +57,7 @@ function WeekChips({ weekStart, selectedDate, markedDates, onPick }) {
           </button>
         )
       })}
-      <GlassButton
+      <Btn
         size="lg"
         icon={<ChevronRight />}
         aria-label="Следующая неделя"
@@ -207,24 +207,23 @@ function AttendanceTab() {
                   {STATUSES.map((s) => {
                     const active = st === s.id
                     return (
-                      <GlassButton
+                      <Btn
                         key={s.id}
                         size="lg"
                         style={{ flex: 1, fontSize: 19 }}
-                        material={active ? 'tinted' : 'clear'}
-                        className={active
+                        variant={active
                           ? (s.id === 'absent'
-                            ? 'bg-red-600 text-white'
+                            ? 'danger'
                             : s.id === 'sick'
-                              ? 'bg-amber-500 text-white'
-                              : 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900')
+                              ? 'sick'
+                              : 'primary')
                           : undefined}
                         aria-label={s.title}
                         aria-pressed={active}
                         onClick={() => setStatus(name, s.id)}
                       >
                         {s.emoji}
-                      </GlassButton>
+                      </Btn>
                     )
                   })}
                 </span>
@@ -241,15 +240,15 @@ function AttendanceTab() {
         {error && <p className="form-error">{error}</p>}
 
         <div className="day-editor-actions">
-          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={saving || !dirty} onClick={save}>
+          <Btn variant="primary"  disabled={saving || !dirty} onClick={save}>
             {dirty ? 'Сохранить' : 'Сохранено'}
-          </GlassButton>
-          <GlassButton onClick={() => markAll('present')}>
+          </Btn>
+          <Btn onClick={() => markAll('present')}>
             Все ✅
-          </GlassButton>
-          <GlassButton onClick={() => markAll('absent')}>
+          </Btn>
+          <Btn onClick={() => markAll('absent')}>
             Все ❌
-          </GlassButton>
+          </Btn>
         </div>
       </div>
 
@@ -283,11 +282,11 @@ function AttendanceTab() {
         </ul>
         {history.length >= historyLimit && (
           <div className="day-editor-actions">
-            <GlassButton
+            <Btn
               onClick={() => setHistoryLimit((limit) => limit + ATTENDANCE_HISTORY_PAGE)}
             >
               Показать более ранние
-            </GlassButton>
+            </Btn>
           </div>
         )}
       </div>

@@ -2,10 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { Plus, ShieldCheck } from 'lucide-react'
-import { GlassButton, GlassCard } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
-import { GlassSearch } from '@/components/liquid-glass/glass-search'
-import { GlassSelect } from '@/components/liquid-glass/glass-select'
+import { GlassCard } from '@/components/liquid-glass'
 import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { useAuth } from '../context/AuthContext'
@@ -20,6 +17,7 @@ import { LEGACY_GROUP_SLUG } from '../firebase/groups'
 import universitiesData from '../data/universities.json'
 import { facultiesForUniversity } from '../utils/faculties'
 import LoadingScreen from '../components/LoadingScreen.jsx'
+import { Btn, PillCombobox, PillInput, PillSelect } from '@/components/ui/controls'
 
 const UNIVERSITIES = universitiesData.universities ?? []
 
@@ -147,10 +145,10 @@ export function RootGate() {
             Расписание, домашние задания и материалы — для всей группы по одной ссылке
           </p>
           <div className="landing-cta">
-            <GlassButton
+            <Btn
               size="xl"
-              material="tinted"
-              className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 w-full"
+              variant="primary"
+              className="w-full"
               onClick={(e) => {
                 const change = () => navigate('/register')
                 const played = sweepPage({ ...sweepFrom(e.currentTarget), colors: MONO_SWEEP, work: Promise.resolve(), change })
@@ -158,13 +156,13 @@ export function RootGate() {
               }}
             >
               Начать
-            </GlassButton>
+            </Btn>
           </div>
           <div className="landing-secondary">
-            <GlassButton size="sm" onClick={() => navigate('/login')}>Войти</GlassButton>
-            <GlassButton size="sm" aria-expanded={inviteOpen} onClick={() => setInviteOpen((v) => !v)}>
+            <Btn size="sm" onClick={() => navigate('/login')}>Войти</Btn>
+            <Btn size="sm" aria-expanded={inviteOpen} onClick={() => setInviteOpen((v) => !v)}>
               У меня есть ссылка
-            </GlassButton>
+            </Btn>
           </div>
           {inviteOpen && (
             <div className="landing-invite-box">
@@ -203,9 +201,9 @@ export function RootGate() {
               <p>
                 <ShieldCheck size={15} aria-hidden="true" /> Подтвердите email по письму — без этого нельзя вступать в группы и загружать файлы.
               </p>
-              <GlassButton size="sm" onClick={async () => { await sendVerificationEmail(user); setResent(true) }}>
+              <Btn size="sm" onClick={async () => { await sendVerificationEmail(user); setResent(true) }}>
                 {resent ? 'Письмо отправлено ещё раз' : 'Отправить письмо снова'}
-              </GlassButton>
+              </Btn>
             </div>
           )}
 
@@ -234,7 +232,7 @@ export function RootGate() {
             </div>
           )}
           <div className="groups-create">
-            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Plus />} style={{ width: '100%' }} onClick={() => navigate('/create-group')}>Создать группу</GlassButton>
+            <Btn variant="primary"  icon={<Plus />} style={{ width: '100%' }} onClick={() => navigate('/create-group')}>Создать группу</Btn>
           </div>
 
           <section className="landing-invite">
@@ -252,8 +250,8 @@ export function RootGate() {
               <p className="muted" style={{ marginTop: 0 }}>
                 Создать группу-наследницу старой структуры (данные копируются импортом в панели группы, ничего не удаляется).
               </p>
-              <GlassButton
-                material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+              <Btn
+                variant="primary" 
                 onClick={async () => {
                   const gid = await bootstrapLegacyGroupForUser(user, profile)
                   await refreshMemberships(user.uid)
@@ -261,7 +259,7 @@ export function RootGate() {
                 }}
               >
                 Открыть перенесённую группу 118
-              </GlassButton>
+              </Btn>
             </section>
           )}
         </GlassCard>
@@ -280,14 +278,14 @@ function InviteInput({ value, onChange, error, onGo }) {
       className="invite-form"
       onSubmit={(e) => { e.preventDefault(); onGo() }}
     >
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="text" placeholder="Вставьте ссылку-приглашение целиком"
         aria-label="Ссылка-приглашение"
-        value={value} onValueChange={onChange}
+        value={value} onChange={onChange}
         style={{ maxWidth: 'none' }}
       />
       {error && <p className="form-error">{error}</p>}
-      <GlassButton type="submit" material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" style={{ width: '100%' }}>Перейти по ссылке</GlassButton>
+      <Btn type="submit" variant="primary"  style={{ width: '100%' }}>Перейти по ссылке</Btn>
     </form>
   )
 }
@@ -362,24 +360,24 @@ export function LoginPage() {
       <form className="auth-form" onSubmit={submit}>
         <label className="auth-field">
           <span>Email</span>
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="email" aria-label="Email" placeholder="you@example.com" value={email} onValueChange={setEmail} required autoComplete="email" />
+          <PillInput  className="w-full" type="email" aria-label="Email" placeholder="you@example.com" value={email} onChange={setEmail} required autoComplete="email" />
         </label>
         <label className="auth-field">
           <span>Пароль</span>
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="password" aria-label="Пароль" value={password} onValueChange={setPassword} required autoComplete="current-password" />
+          <PillInput  className="w-full" type="password" aria-label="Пароль" value={password} onChange={setPassword} required autoComplete="current-password" />
         </label>
         {error && <p className="form-error">{error}</p>}
         {resetSent && <p className="muted">Письмо для сброса пароля отправлено.</p>}
         <div className="auth-actions">
-          <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" style={{ flex: '1 1 150px' }}>Войти</GlassButton>
-          <GlassButton
+          <Btn type="submit" disabled={busy} variant="primary"  style={{ flex: '1 1 150px' }}>Войти</Btn>
+          <Btn
             disabled={busy || !email}
             onClick={async () => {
               try { await resetPassword(email); setResetSent(true) } catch (err) { setError(authErrorText(err)) }
             }}
           >
             Забыли пароль?
-          </GlassButton>
+          </Btn>
         </div>
       </form>
       <p className="muted auth-switch">Нет аккаунта? <Link to="/register">Зарегистрироваться</Link></p>
@@ -446,33 +444,33 @@ export function RegisterPage() {
       <form className="auth-form" onSubmit={submit}>
         <label className="auth-field">
           <span>Имя</span>
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Имя" value={firstName} onValueChange={setFirstName} required autoComplete="given-name" />
+          <PillInput  className="w-full" aria-label="Имя" value={firstName} onChange={setFirstName} required autoComplete="given-name" />
         </label>
         <label className="auth-field">
           <span>Фамилия</span>
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Фамилия" value={lastName} onValueChange={setLastName} required autoComplete="family-name" />
+          <PillInput  className="w-full" aria-label="Фамилия" value={lastName} onChange={setLastName} required autoComplete="family-name" />
         </label>
         {!needsProfile && (
           <>
             <label className="auth-field">
               <span>Email</span>
-              <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="email" aria-label="Email" placeholder="you@example.com" value={email} onValueChange={setEmail} required autoComplete="email" />
+              <PillInput  className="w-full" type="email" aria-label="Email" placeholder="you@example.com" value={email} onChange={setEmail} required autoComplete="email" />
             </label>
             <label className="auth-field">
               <span>Пароль</span>
-              <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="password" aria-label="Пароль" value={password} onValueChange={setPassword} required minLength={6} autoComplete="new-password" />
+              <PillInput  className="w-full" type="password" aria-label="Пароль" value={password} onChange={setPassword} required minLength={6} autoComplete="new-password" />
             </label>
             <label className="auth-field">
               <span>Пароль ещё раз</span>
-              <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" type="password" aria-label="Пароль ещё раз" value={confirm} onValueChange={setConfirm} required minLength={6} autoComplete="new-password" />
+              <PillInput  className="w-full" type="password" aria-label="Пароль ещё раз" value={confirm} onChange={setConfirm} required minLength={6} autoComplete="new-password" />
             </label>
           </>
         )}
         {error && <p className="form-error">{error}</p>}
         <div className="auth-actions">
-          <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" style={{ flex: '1 1 170px' }}>
+          <Btn type="submit" disabled={busy} variant="primary"  style={{ flex: '1 1 170px' }}>
             {needsProfile ? 'Сохранить' : 'Зарегистрироваться'}
-          </GlassButton>
+          </Btn>
         </div>
       </form>
       <p className="muted auth-switch">Уже есть аккаунт? <Link to="/login">Войти</Link></p>
@@ -548,19 +546,19 @@ export function JoinPage() {
       {error && <p className="form-error">{error}</p>}
       {alreadyMember || joined ? (
         <div className="landing-actions" style={{ marginTop: 16 }}>
-          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" onClick={() => navigate(`/g/${groupId}`)}>
+          <Btn variant="primary"  onClick={() => navigate(`/g/${groupId}`)}>
             Открыть группу
-          </GlassButton>
+          </Btn>
         </div>
       ) : (
         <div className="landing-actions" style={{ marginTop: 16 }}>
-          <GlassButton
-            material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={busy || !group || !user?.emailVerified}
+          <Btn
+            variant="primary"  disabled={busy || !group || !user?.emailVerified}
             onClick={join}
           >
             Вступить в группу
-          </GlassButton>
-          <GlassButton onClick={() => navigate('/')}>К списку моих групп</GlassButton>
+          </Btn>
+          <Btn onClick={() => navigate('/')}>К списку моих групп</Btn>
         </div>
       )}
     </AuthShell>
@@ -625,14 +623,14 @@ export function CreateGroupPage() {
         </p>
         <div className="link-box">{link}</div>
         <div className="landing-actions" style={{ marginTop: 16 }}>
-          <GlassButton
+          <Btn
             onClick={() => { navigator.clipboard?.writeText(link).catch(() => {}) }}
           >
             Скопировать ссылку
-          </GlassButton>
-          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" onClick={() => navigate(`/g/${created.groupId}`)}>
+          </Btn>
+          <Btn variant="primary"  onClick={() => navigate(`/g/${created.groupId}`)}>
             Открыть группу · заполнить расписание
-          </GlassButton>
+          </Btn>
         </div>
       </AuthShell>
     )
@@ -646,26 +644,21 @@ export function CreateGroupPage() {
       <form className="auth-form" onSubmit={submit}>
         <label className="auth-field">
           <span>Вуз</span>
-          {/* Поиск вуза — GlassSearch из Liquid Glass UI: список растёт из поля,
-              выбор показываем чипом под полем (само поле после выбора kit очищает) */}
+          {/* Поиск вуза — свой комбобокс (PillCombobox): выдвижной список вариантов
+              из поля; выбор показываем чипом под полем (само поле после выбора очищается) */}
           {!customMode && !university && (
-            <GlassSearch optics={{ shadow: 0.65, shadowSoftness: 2, borderAlpha: 0, outlineAlpha: 0 }}
+            <PillCombobox
               label="Вуз"
               placeholder="Начните вводить название или город"
               className="w-full"
-              layersAfter={0}
               empty="Ничего не найдено"
-              layers={[{
-                value: 'universities',
-                label: 'Вузы',
-                items: UNIVERSITIES.map((u) => ({
-                  value: String(u.id),
-                  label: u.name,
-                  description: `${u.city} · ${u.district}`,
-                  keywords: [u.city, u.district],
-                })),
-              }]}
-              onAction={(item) => {
+              items={UNIVERSITIES.map((u) => ({
+                value: String(u.id),
+                label: u.name,
+                description: `${u.city} · ${u.district}`,
+                keywords: [u.city, u.district],
+              }))}
+              onPick={(item) => {
                 const u = UNIVERSITIES.find((x) => String(x.id) === item.value)
                 if (u) { setUniversity(u); setFacultyId('') }
               }}
@@ -674,11 +667,11 @@ export function CreateGroupPage() {
           {!customMode && university && (
             <span className="uni-selected">
               <span>{university.name} · {university.city}</span>
-              <GlassButton size="sm" onClick={() => { setUniversity(null); setFacultyId('') }}>Изменить</GlassButton>
+              <Btn size="sm" onClick={() => { setUniversity(null); setFacultyId('') }}>Изменить</Btn>
             </span>
           )}
           {customMode && (
-            <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Вуз вручную" value={customUni} onValueChange={setCustomUni} placeholder="Полное название вуза вручную" />
+            <PillInput  className="w-full" aria-label="Вуз вручную" value={customUni} onChange={setCustomUni} placeholder="Полное название вуза вручную" />
           )}
         </label>
         <label className="auth-check-row">
@@ -686,34 +679,34 @@ export function CreateGroupPage() {
           Вуза нет в списке
         </label>
         <div className="auth-field">
-          <GlassSelect
+          <PillSelect
             label="Уровень образования"
             className="w-full"
             value={courseLevelId}
-            onValueChange={(v) => { if (v) setCourseLevelId(v) }}
+            onChange={(v) => { if (v) setCourseLevelId(v) }}
             options={COURSE_LEVELS.map((l) => ({ value: l.id, label: l.label }))}
           />
         </div>
         <div className="auth-field">
-          <GlassSelect
+          <PillSelect
             label="Курс"
             className="w-full"
             value={String(courseNumber)}
-            onValueChange={(v) => { if (v) setCourseNumber(Number(v)) }}
+            onChange={(v) => { if (v) setCourseNumber(Number(v)) }}
             options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n} курс` }))}
           />
         </div>
         <label className="auth-field">
           <span>Группа</span>
-          <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Группа" value={groupName} onValueChange={setGroupName} placeholder="Например: 118" required />
+          <PillInput  className="w-full" aria-label="Группа" value={groupName} onChange={setGroupName} placeholder="Например: 118" required />
         </label>
         {facultiesForUniversity(customMode ? null : university?.id).length ? (
           <div className="auth-field">
-            <GlassSelect
+            <PillSelect
               label="Факультет (обязательно)"
               className="w-full"
               value={facultyId || null}
-              onValueChange={(v) => setFacultyId(v ?? '')}
+              onChange={(v) => setFacultyId(v ?? '')}
               placeholder="Выберите факультет"
               options={facultiesForUniversity(university?.id).map((f) => ({
                 value: f.id,
@@ -724,7 +717,7 @@ export function CreateGroupPage() {
         ) : (
           <label className="auth-field">
             <span>Факультет / институт (необязательно)</span>
-            <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full" aria-label="Факультет" value={faculty} onValueChange={setFaculty} placeholder="Например: ВМК" />
+            <PillInput  className="w-full" aria-label="Факультет" value={faculty} onChange={setFaculty} placeholder="Например: ВМК" />
           </label>
         )}
         <label className="auth-field">
@@ -735,10 +728,10 @@ export function CreateGroupPage() {
         </label>
         {error && <p className="form-error">{error}</p>}
         <div className="auth-actions">
-          <GlassButton type="submit" material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={busy || !user?.emailVerified} style={{ flex: '1 1 160px' }}>
+          <Btn type="submit" variant="primary"  disabled={busy || !user?.emailVerified} style={{ flex: '1 1 160px' }}>
             Создать группу
-          </GlassButton>
-          <GlassButton onClick={() => navigate('/')}>Отмена</GlassButton>
+          </Btn>
+          <Btn onClick={() => navigate('/')}>Отмена</Btn>
         </div>
         {created?.groupId === LEGACY_GROUP_SLUG && <span className="muted">legacy</span>}
       </form>

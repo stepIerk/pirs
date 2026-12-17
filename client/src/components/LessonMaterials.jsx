@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { FileText, Link2, Plus, X } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { askConfirm } from './ConfirmDialog.jsx'
 import { useAuth } from '../context/AuthContext'
 import { useGroup } from '../context/GroupContext'
 import { addLessonLink, deleteLessonLink, deleteNote } from '../firebase/data'
 import { deleteNoteFile } from '../firebase/yandexStorage'
 import NotesAddForm from './NotesAddForm.jsx'
+import { Btn, PillInput } from '@/components/ui/controls'
 
 /**
  * Конспекты конкретного урока (привязаны к lessonKey).
@@ -50,10 +49,10 @@ export function LessonNotes({ subject, lessonKey, date, notes = [] }) {
                 {n.title || 'Конспект'}
               </a>
               {(isAdmin || isLeader) && (
-                <GlassButton
-                  material="tinted"
+                <Btn
+                  variant="danger"
                   size="sm"
-                  className="row-delete bg-red-600 text-white"
+                  className="row-delete"
                   aria-label="Удалить конспект"
                   disabled={busy}
                   onClick={() => removeNote(n)}
@@ -83,14 +82,14 @@ export function LessonNotes({ subject, lessonKey, date, notes = [] }) {
             <FileText size={18} />
           </span>
           <p>Конспектов пока нет</p>
-          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Plus />} onClick={() => setFormOpen(true)}>
+          <Btn variant="primary"  icon={<Plus />} onClick={() => setFormOpen(true)}>
             Добавить конспект
-          </GlassButton>
+          </Btn>
         </div>
       ) : (!formOpen && (
-        <GlassButton size="sm" icon={<Plus />} onClick={() => setFormOpen(true)}>
+        <Btn size="sm" icon={<Plus />} onClick={() => setFormOpen(true)}>
           Добавить конспект
-        </GlassButton>
+        </Btn>
       ))}
     </>
   )
@@ -130,29 +129,29 @@ function LinkForm({ subject, lessonKey, date, onDone, onCancel }) {
 
   return (
     <form className="attach-form" onSubmit={submit}>
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="url"
         aria-label="Ссылка на материал"
         placeholder="https://ссылка на материал"
         value={url}
-        onValueChange={setUrl}
+        onChange={setUrl}
         required
       />
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="text"
         aria-label="Название"
         placeholder="Название (необязательно)"
         value={label}
-        onValueChange={setLabel}
+        onChange={setLabel}
       />
       {error && <span className="attach-error">{error}</span>}
       <div className="attach-form-actions">
-        <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
+        <Btn type="submit" disabled={busy} variant="primary" >
           Добавить
-        </GlassButton>
-        <GlassButton onClick={onCancel}>
+        </Btn>
+        <Btn onClick={onCancel}>
           Отмена
-        </GlassButton>
+        </Btn>
       </div>
     </form>
   )
@@ -180,10 +179,10 @@ export function LessonLinks({ subject, lessonKey, date, lessonLinks = [], subjec
         {l.label || l.url}
       </a>
       {isAdmin && (
-        <GlassButton
-          material="tinted"
+        <Btn
+          variant="danger"
           size="sm"
-          className="row-delete bg-red-600 text-white"
+          className="row-delete"
           aria-label="Удалить ссылку"
           onClick={() => deleteLessonLink(l)}
           icon={<X />}
@@ -213,14 +212,14 @@ export function LessonLinks({ subject, lessonKey, date, lessonLinks = [], subjec
               <Link2 size={18} />
             </span>
             <p>Ссылок к уроку пока нет</p>
-            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Plus />} onClick={() => setForm('lesson')}>
+            <Btn variant="primary"  icon={<Plus />} onClick={() => setForm('lesson')}>
               Добавить ссылку
-            </GlassButton>
+            </Btn>
           </div>
         ) : (
-          <GlassButton size="sm" icon={<Plus />} onClick={() => setForm('lesson')}>
+          <Btn size="sm" icon={<Plus />} onClick={() => setForm('lesson')}>
             Добавить ссылку
-          </GlassButton>
+          </Btn>
         )}
       </div>
 
@@ -241,14 +240,14 @@ export function LessonLinks({ subject, lessonKey, date, lessonLinks = [], subjec
               <Link2 size={18} />
             </span>
             <p>Общих ссылок предмета пока нет</p>
-            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Plus />} onClick={() => setForm('subject')}>
+            <Btn variant="primary"  icon={<Plus />} onClick={() => setForm('subject')}>
               Добавить ссылку
-            </GlassButton>
+            </Btn>
           </div>
         ) : (
-          <GlassButton size="sm" icon={<Plus />} onClick={() => setForm('subject')}>
+          <Btn size="sm" icon={<Plus />} onClick={() => setForm('subject')}>
             Добавить ссылку
-          </GlassButton>
+          </Btn>
         )}
       </div>
     </>

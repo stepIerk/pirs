@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link2, Plus, X } from 'lucide-react'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassTabs } from '@/components/liquid-glass'
 import { GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '@/components/liquid-glass/glass-accordion'
 import { askConfirm } from './ConfirmDialog.jsx'
 import { addLessonLink, deleteLessonLink, addPublicMaterial } from '../firebase/data'
 import { useGroup } from '../context/GroupContext'
 import { useAuth } from '../context/AuthContext'
+import { Btn, PillInput } from '@/components/ui/controls'
 
 /** Нормализация URL: добавляем https://, если схемы нет */
 function normalizeUrl(raw) {
@@ -80,27 +80,27 @@ export function LinkAddForm({ subject, onDone }) {
   return (
     <form className="attach-form" onSubmit={submit}>
       {groupCaption && <p className="muted" style={{ margin: 0 }}>{groupCaption}</p>}
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="url"
         aria-label="Ссылка на материал"
         placeholder="https://ссылка на материал"
         value={url}
-        onValueChange={setUrl}
+        onChange={setUrl}
         required
       />
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="text"
         aria-label="Название"
         placeholder="Название (необязательно)"
         value={label}
-        onValueChange={setLabel}
+        onChange={setLabel}
       />
-      <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+      <PillInput  className="w-full"
         type="text"
         aria-label="Преподаватель"
         placeholder="Преподаватель (необязательно)"
         value={teacher}
-        onValueChange={setTeacher}
+        onChange={setTeacher}
       />
       <GlassTabs
         aria-label="Видимость материала"
@@ -114,9 +114,9 @@ export function LinkAddForm({ subject, onDone }) {
       />
       {error && <span className="attach-error">{error}</span>}
       <div className="attach-form-actions">
-        <GlassButton type="submit" disabled={busy} material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900">
+        <Btn type="submit" disabled={busy} variant="primary" >
           Добавить
-        </GlassButton>
+        </Btn>
       </div>
     </form>
   )
@@ -158,9 +158,9 @@ function SubjectSection({ subject, links, formOpen, onFormOpen, onFormClose }) {
                     {l.label || l.url}
                   </a>
                   {isAdmin && (
-                    <GlassButton
-                      material="tinted"
-                      className="bg-red-600 text-white w-8 !px-0"
+                    <Btn
+                      variant="danger"
+                      iconOnly
                       size="sm"
                       icon={<X />}
                       aria-label="Удалить ссылку"
@@ -175,14 +175,14 @@ function SubjectSection({ subject, links, formOpen, onFormOpen, onFormClose }) {
           {formOpen ? (
             <div className="subject-form">
               <LinkAddForm subject={subject} onDone={onFormClose} />
-              <GlassButton size="sm" onClick={onFormClose}>
+              <Btn size="sm" onClick={onFormClose}>
                 Отмена
-              </GlassButton>
+              </Btn>
             </div>
           ) : (
-            <GlassButton size="sm" icon={<Plus />} onClick={onFormOpen}>
+            <Btn size="sm" icon={<Plus />} onClick={onFormOpen}>
               Добавить ссылку
-            </GlassButton>
+            </Btn>
           )}
         </div>
       </GlassAccordionContent>

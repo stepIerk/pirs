@@ -1,13 +1,13 @@
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { CheckCheck } from 'lucide-react'
-import { GlassButton } from '@/components/liquid-glass'
 import { listVariants, itemVariants } from '../utils/anim'
 import { useAuth } from '../context/AuthContext'
 import {
   useNotifications, markNotificationRead, markAllNotificationsRead, tsToDate,
 } from '../firebase/data'
 import NotificationSettings from '../components/NotificationSettings.jsx'
+import { Btn } from '@/components/ui/controls'
 
 const TYPE_LABELS = {
   homework: 'Новое ДЗ',
@@ -36,13 +36,13 @@ export default function NotificationsPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ margin: 0 }}>События</h2>
           {items.some((i) => !i.readAt) && (
-            <GlassButton
+            <Btn
               size="sm"
               icon={<CheckCheck />}
               onClick={() => user && markAllNotificationsRead(user.uid).catch(() => {})}
             >
               Отметить все прочитанными
-            </GlassButton>
+            </Btn>
           )}
         </div>
         {items.length === 0 ? (

@@ -13,10 +13,9 @@ import { signOut } from '../firebase/auth'
 import InstallHint from '../components/InstallHint.jsx'
 import NotificationSettings from '../components/NotificationSettings.jsx'
 import LoadingScreen from '../components/LoadingScreen.jsx'
-import { GlassButton } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { askConfirm } from '../components/ConfirmDialog.jsx'
 import { deleteAccount } from '../firebase/data'
+import { Btn, PillInput } from '@/components/ui/controls'
 
 const roleLabel = (role) => (role === 'admin' ? 'Администратор' : role === 'leader' ? 'Староста' : 'Студент')
 
@@ -83,9 +82,9 @@ export default function ProfilePage() {
           <p className="muted">
             {theme === 'dark' ? 'Тёмная тема включена' : 'Светлая тема включена'}
           </p>
-          <GlassButton icon={theme === 'dark' ? <Sun /> : <Moon />} onClick={() => { toggleTheme(); setTick((t) => t + 1) }}>
+          <Btn icon={theme === 'dark' ? <Sun /> : <Moon />} onClick={() => { toggleTheme(); setTick((t) => t + 1) }}>
             {theme === 'dark' ? 'Светлая' : 'Тёмная'}
-          </GlassButton>
+          </Btn>
         </div>
       </motion.section>
 
@@ -114,13 +113,13 @@ export default function ProfilePage() {
         </dl>
         <div className="profile-actions" style={{ marginTop: 12 }}>
           {(isAdmin || isLeader) && (
-            <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Settings2 />} onClick={() => navigate(`/g/${groupId}/admin`)}>
+            <Btn variant="primary"  icon={<Settings2 />} onClick={() => navigate(`/g/${groupId}/admin`)}>
               Панель управления
-            </GlassButton>
+            </Btn>
           )}
-          <GlassButton icon={<LogOut />} onClick={async () => { await signOut(); navigate('/', { replace: true }) }}>
+          <Btn icon={<LogOut />} onClick={async () => { await signOut(); navigate('/', { replace: true }) }}>
             Выйти
-          </GlassButton>
+          </Btn>
         </div>
       </motion.section>
 
@@ -146,8 +145,8 @@ export default function ProfilePage() {
           </div>
         )}
         <div className="landing-actions" style={{ marginTop: 12 }}>
-          <GlassButton material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" icon={<Plus />} onClick={() => navigate('/create-group')}>Создать группу</GlassButton>
-          <GlassButton onClick={() => navigate('/')}>Вступить по ссылке</GlassButton>
+          <Btn variant="primary"  icon={<Plus />} onClick={() => navigate('/create-group')}>Создать группу</Btn>
+          <Btn onClick={() => navigate('/')}>Вступить по ссылке</Btn>
         </div>
       </motion.section>
 
@@ -163,42 +162,42 @@ export default function ProfilePage() {
           группу в панели управления.
         </p>
         {!dangerOpen ? (
-          <GlassButton
-            material="tinted"
-            className="bg-red-600 text-white"
+          <Btn
+            variant="danger"
+            
             icon={<Trash2 />}
             onClick={() => setDangerOpen(true)}
           >
             Удалить аккаунт
-          </GlassButton>
+          </Btn>
         ) : (
           <div className="danger-confirm">
             <p className="muted" style={{ margin: 0 }}>Введите текущий пароль для подтверждения:</p>
-            <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }}
+            <PillInput 
               className="w-full"
               type="password"
               aria-label="Текущий пароль"
               placeholder="Текущий пароль"
               autoComplete="current-password"
               value={deletePassword}
-              onValueChange={setDeletePassword}
+              onChange={setDeletePassword}
             />
             {deleteError && <p className="form-error">{deleteError}</p>}
             <div className="attach-form-actions">
-              <GlassButton
-                material="tinted"
-                className="bg-red-600 text-white"
+              <Btn
+                variant="danger"
+                
                 disabled={deleting || !deletePassword}
                 onClick={confirmDeleteAccount}
               >
                 {deleting ? 'Удаляем…' : 'Удалить навсегда'}
-              </GlassButton>
-              <GlassButton
+              </Btn>
+              <Btn
                 disabled={deleting}
                 onClick={() => { setDangerOpen(false); setDeletePassword(''); setDeleteError('') }}
               >
                 Отмена
-              </GlassButton>
+              </Btn>
             </div>
           </div>
         )}

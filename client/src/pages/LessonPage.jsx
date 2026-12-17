@@ -15,11 +15,10 @@ import { useForceRepaint } from '../utils/useForceRepaint'
 import { fadeUp, itemVariants, listVariants } from '../utils/anim'
 import { fromISODate, formatRuDate, WEEKDAY_TITLES, weekdayKeyOf } from '../utils/dates'
 import { dayLink } from '../utils/dayParam'
-import { GlassButton } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { askConfirm } from '../components/ConfirmDialog.jsx'
 import { LessonNotes, LessonLinks } from '../components/LessonMaterials.jsx'
 import floorPlanPdf from '../assets/Планы этажей.pdf'
+import { Btn, PillInput } from '@/components/ui/controls'
 
 /** '09:00-10:30-Мат-анализ' -> { start, end, subject } (fallback, если урок не найден) */
 function parseLessonKey(key) {
@@ -159,9 +158,9 @@ function LessonPage() {
   return (
     <div className="wrap lesson-page">
       <nav className="lesson-top">
-        <GlassButton icon={<ArrowLeft />} onClick={backToSchedule}>
+        <Btn icon={<ArrowLeft />} onClick={backToSchedule}>
           Расписание
-        </GlassButton>
+        </Btn>
         <span className="lesson-top-date">
           {dateObj ? `${weekdayTitle} · ${formatRuDate(date)}` : ''}
         </span>
@@ -254,10 +253,10 @@ function LessonPage() {
                       <span className="task-check" aria-hidden="true" />
                       <span className="task-text">{h.text}</span>
                       {canDeleteHw && (
-                        <GlassButton
-                          material="tinted"
+                        <Btn
+                          variant="danger"
                           size="sm"
-                          className="row-delete bg-red-600 text-white"
+                          className="row-delete"
                           aria-label="Удалить домашнее задание"
                           disabled={hwBusy}
                           onClick={() => removeHw(h)}
@@ -271,34 +270,34 @@ function LessonPage() {
             )}
 
             {!hwFormOpen ? (
-              <GlassButton size="sm" icon={<Plus />} onClick={() => setHwFormOpen(true)}>
+              <Btn size="sm" icon={<Plus />} onClick={() => setHwFormOpen(true)}>
                 Добавить задание
-              </GlassButton>
+              </Btn>
             ) : (
               <form className="attach-form" onSubmit={submitHw}>
-                <GlassInput optics={{ shadow: 0.65, shadowSoftness: 2 }} className="w-full"
+                <PillInput  className="w-full"
                   type="text"
                   aria-label="Новое задание"
                   placeholder="Что задали?"
                   value={hwText}
                   maxLength={1000}
-                  onValueChange={setHwText}
+                  onChange={setHwText}
                   required
                   autoFocus
                 />
                 {hwError && (
                   <span className="attach-error">
                     {hwError}{' '}
-                    <GlassButton size="sm" icon={<X />} onClick={() => setHwError('')} aria-label="Скрыть ошибку" />
+                    <Btn size="sm" icon={<X />} onClick={() => setHwError('')} aria-label="Скрыть ошибку" />
                   </span>
                 )}
                 <div className="attach-form-actions">
-                  <GlassButton type="submit" material="tinted" className="bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" disabled={!hwText.trim()}>
+                  <Btn type="submit" variant="primary"  disabled={!hwText.trim()}>
                     Добавить
-                  </GlassButton>
-                  <GlassButton onClick={() => setHwFormOpen(false)}>
+                  </Btn>
+                  <Btn onClick={() => setHwFormOpen(false)}>
                     Отмена
-                  </GlassButton>
+                  </Btn>
                 </div>
               </form>
             )}
